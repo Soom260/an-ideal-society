@@ -1,0 +1,86 @@
+export type Slot = 'A' | 'B';
+
+/** 하루 3분할: 0 오전, 1 점심, 2 저녁 */
+export type Part = 0 | 1 | 2;
+export const PART_NAMES = ['오전', '점심', '저녁'] as const;
+
+/** 파트 안의 단계. choose: 장소 고르는 중, act: 장소에서 활동·대화 */
+export type Phase = 'choose' | 'act';
+
+/** 기본 SD 도트 커스텀 파츠 (각 파츠 번호) */
+export interface SdLook {
+  hairStyle: number;
+  hairColor: number;
+  skin: number;
+  outfit: number;
+}
+
+/** 유저가 올린 LD 스탠딩 표정 하나 */
+export interface Expression {
+  name: string;
+  src: string;
+}
+
+export interface Character {
+  name: string;
+  sd: SdLook;
+  /** 유저가 올린 SD 도트. 있으면 기본 파츠 대신 쓴다 */
+  sdUpload?: string;
+  /** 유저가 올린 LD 스탠딩. 없으면 대화 때 대사만 뜬다 */
+  expressions: Expression[];
+}
+
+/** 본인만 보는 활동 기록 (정보 비대칭) */
+export interface LogLine {
+  day: number;
+  part: Part;
+  text: string;
+  kind: 'script' | 'event' | 'system';
+}
+
+export interface PlayerState {
+  userId: string;
+  slot: Slot;
+  character: Character;
+  /** 이번 파트에 고른 장소 */
+  place: string | null;
+  /** 이번 파트에 한 활동 */
+  activity: string | null;
+  /** 이번 파트를 마쳤는지 */
+  partDone: boolean;
+  log: LogLine[];
+  /** 찾은 기록 id. 본인만 볼 수 있다 */
+  records: string[];
+}
+
+export interface Message {
+  id: string;
+  from: Slot;
+  /** talk: 같은 공간 대화, radio: 무전 */
+  kind: 'talk' | 'radio';
+  text: string;
+  expression?: string;
+  day: number;
+  part: Part;
+  at: number;
+}
+
+export interface TeamState {
+  code: string;
+  day: number;
+  part: Part;
+  phase: Phase;
+  players: Partial<Record<Slot, PlayerState>>;
+  messages: Message[];
+  /** 팀 전체에서 이미 일어난 일회성 이벤트 id */
+  firedEvents: string[];
+  version: number;
+}
+
+export type Action =
+  | { type: 'join'; userId: string; character: Character }
+  | { type: 'updateCharacter'; slot: Slot; character: Character }
+  | { type: 'choosePlace'; slot: Slot; place: string }
+  | { type: 'doActivity'; slot: Slot; activity: string }
+  | { type: 'say'; slot: Slot; kind: 'talk' | 'radio'; text: string; expression?: string; id: string; at: number }
+  | { type: 'endPart'; slot: Slot };

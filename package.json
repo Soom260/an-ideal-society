@@ -1,0 +1,33 @@
+{
+  "name": "an-ideal-society",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Soom260/an-ideal-society.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Soom260/an-ideal-society/issues"
+  },
+  "homepage": "https://github.com/Soom260/an-ideal-society#readme",
+  "dependencies": {
+    "galmuri": "^2.40.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.3",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.10",
+    "vitest": "^2.1.4"
+  },
+  "private": true,
+  "type": "module"
+}
