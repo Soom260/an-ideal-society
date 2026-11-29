@@ -80,7 +80,8 @@ export function CharacterEditor({
       </label>
 
       <section>
-        <h3>맵 도트 (SD)</h3>
+        <h3>SD 도트</h3>
+        <p className="hint">장소 화면과 대사 줄에 떠요. 기본 파츠로 꾸미거나 직접 올릴 수 있어요.</p>
         <div className="sd-row">
           <div className="sd-preview">
             <Sprite character={c} scale={6} />
@@ -122,7 +123,7 @@ export function CharacterEditor({
       </section>
 
       <section>
-        <h3>대화 스탠딩 (LD)</h3>
+        <h3>스탠딩</h3>
         <p className="hint">올리지 않으면 대화 때 대사만 나와요. 표정은 원하는 만큼 올릴 수 있어요.</p>
         <div className="expr-list">
           {c.expressions.map((x, i) => (

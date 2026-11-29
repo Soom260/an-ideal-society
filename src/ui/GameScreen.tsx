@@ -1,23 +1,64 @@
 import { useState } from 'react';
-import { findPlace, findRecord, PLACES } from '../game/content';
+import { AREAS, findPlace, findRecord, type Area } from '../game/content';
 import { other, samePlace } from '../game/rules';
 import { PART_NAMES, type Action, type Character, type Slot, type TeamState } from '../game/types';
 import { CharacterEditor } from './CharacterEditor';
 import { ChatPanel } from './ChatPanel';
+import { NodeMap, type Marker } from './NodeMap';
 import { Sprite } from './Sprite';
 
-/** 대화창이 열려 있을 때 맵 아래에 RPG처럼 뜨는 최근 대사와 스탠딩 */
-function Stage({ state }: { state: TeamState }) {
-  const last = [...state.messages].reverse().find((m) => m.kind === 'talk' && m.day === state.day && m.part === state.part);
+/** 화면 위쪽 대사 줄: 이번 파트의 마지막 대사와 그 표정 */
+function DialogueStrip({ state }: { state: TeamState }) {
+  const last = [...state.messages].reverse().find((m) => m.day === state.day && m.part === state.part);
   if (!last) return null;
   const speaker = state.players[last.from]?.character;
-  const standing = speaker?.expressions.find((x) => x.name === last.expression) ?? speaker?.expressions[0];
+  const standing =
+    last.kind === 'talk'
+      ? (speaker?.expressions.find((x) => x.name === last.expression) ?? speaker?.expressions[0])
+      : undefined;
   return (
-    <div className="stage">
-      {standing && <img className="standing" src={standing.src} alt={`${speaker?.name} ${standing.name}`} />}
-      <div className="dialogue">
-        <span className="speaker">{speaker?.name}</span>
+    <div className={`strip ${last.kind}`}>
+      {standing ? (
+        <img className="portrait" src={standing.src} alt={`${speaker?.name} ${standing.name}`} />
+      ) : (
+        speaker && (
+          <span className="portrait sd">
+            <Sprite character={speaker} scale={3} />
+          </span>
+        )
+      )}
+      <div>
+        <span className="speaker">
+          {speaker?.name}
+          {last.kind === 'radio' && ' (무전)'}
+        </span>
         <p>{last.text}</p>
+      </div>
+    </div>
+  );
+}
+
+/** 장소에 들어가면 보이는 장면: 장소 그림 + 거기 있는 사람의 SD */
+function Scene({ state, me }: { state: TeamState; me: Slot }) {
+  const place = findPlace(state.players[me]?.place);
+  if (!place) return null;
+  const here = (['A', 'B'] as Slot[]).filter((s) => state.players[s]?.place === place.id);
+  return (
+    <div className="scene">
+      {place.image ? (
+        <img className="scene-image" src={place.image} alt={place.name} />
+      ) : (
+        <div className="scene-image empty">
+          <span>{place.name} 그림 자리</span>
+        </div>
+      )}
+      <div className="scene-people">
+        {here.map((s) => (
+          <figure key={s}>
+            <Sprite character={state.players[s]!.character} scale={4} />
+            <figcaption>{state.players[s]!.character.name}</figcaption>
+          </figure>
+        ))}
       </div>
     </div>
   );
@@ -36,17 +77,16 @@ export function GameScreen({
   dispatch: (a: Action) => string | null;
   onLogout: () => void;
 }) {
-  const [chatOpen, setChatOpen] = useState(false);
+  const mine = state.players[me]!;
+  const partner = state.players[other(me)];
+  const [area, setArea] = useState<Area>(findPlace(mine.place)?.area ?? '본청');
   const [editing, setEditing] = useState(false);
   const [showRecords, setShowRecords] = useState(false);
   const [error, setError] = useState('');
 
-  const mine = state.players[me]!;
-  const partner = state.players[other(me)];
   const together = samePlace(state);
   const canProgress = !!partner && partnerOnline;
   const place = findPlace(mine.place);
-
   const run = (a: Action) => setError(dispatch(a) ?? '');
 
   if (editing) {
@@ -65,10 +105,16 @@ export function GameScreen({
     );
   }
 
+  // 지도 표시: 내 선택은 늘 보이고, 상대 위치는 둘 다 고른 뒤에만 보인다
+  const markers: Marker[] = (['A', 'B'] as Slot[]).flatMap((s) => {
+    const pl = state.players[s];
+    if (!pl?.place || (s !== me && state.phase !== 'act')) return [];
+    return [{ place: pl.place, label: s === me ? '나' : pl.character.name, mine: s === me }];
+  });
   const todayLog = mine.log.filter((l) => l.day === state.day && l.part === state.part);
 
   return (
-    <div className={chatOpen ? 'game with-chat' : 'game'}>
+    <div className="game">
       <header className="topbar">
         <strong className="title">이상사회</strong>
         <span className="clock">
@@ -89,6 +135,8 @@ export function GameScreen({
         </button>
       </header>
 
+      <DialogueStrip state={state} />
+
       <main className="field">
         {!canProgress && (
           <div className="banner">
@@ -98,49 +146,36 @@ export function GameScreen({
           </div>
         )}
 
-        <div className="map">
-          {PLACES.map((p) => {
-            const here = (['A', 'B'] as Slot[]).filter((s) => {
-              const pl = state.players[s];
-              if (!pl || pl.place !== p.id) return false;
-              // 장소 고르는 중에는 상대의 선택을 보여주지 않는다
-              return state.phase === 'act' || s === me;
-            });
-            const picked = mine.place === p.id;
-            return (
-              <button
-                key={p.id}
-                className={`tile ${p.area === '외부' ? 'outside' : ''} ${picked ? 'picked' : ''}`}
-                disabled={state.phase !== 'choose' || !canProgress}
-                onClick={() => run({ type: 'choosePlace', slot: me, place: p.id })}
-              >
-                <span className="tile-name">{p.name}</span>
-                <span className="tile-area">{p.area}</span>
-                <span className="sprites">
-                  {here.map((s) => (
-                    <Sprite key={s} character={state.players[s]!.character} />
-                  ))}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {chatOpen && together && <Stage state={state} />}
-
-        <section className="panel actions">
-          {state.phase === 'choose' ? (
-            <p>
+        {state.phase === 'choose' ? (
+          <section className="card">
+            <div className="card-head">
+              {AREAS.map((a) => (
+                <button key={a} className={a === area ? 'tab on' : 'tab'} onClick={() => setArea(a)}>
+                  {a} 지도
+                </button>
+              ))}
+            </div>
+            <NodeMap
+              area={area}
+              selected={mine.place}
+              markers={markers}
+              disabled={!canProgress}
+              onPick={(id) => run({ type: 'choosePlace', slot: me, place: id })}
+            />
+            <p className="card-foot">
               {mine.place
-                ? `${findPlace(mine.place)?.name}(으)로 가기로 했어요. 파트너의 선택을 기다리는 중이에요.`
-                : '이번 파트에 갈 곳을 맵에서 골라 주세요.'}
+                ? `${findPlace(mine.place)?.name}(으)로 가기로 했어요. 파트너의 선택을 기다리는 중이에요. 다른 곳을 눌러 바꿀 수 있어요.`
+                : '이번 파트에 갈 곳을 지도에서 골라 주세요.'}
             </p>
-          ) : (
-            <>
-              <p>
-                <strong>{place?.name}</strong>
-                {together ? ` · ${partner?.character.name}도 여기 있어요.` : ' · 혼자 있어요.'}
-              </p>
+          </section>
+        ) : (
+          <section className="card">
+            <div className="card-head">
+              <strong>{place?.name}</strong>
+              <span className="muted">{together ? `${partner?.character.name}도 여기 있어요` : '혼자 있어요'}</span>
+            </div>
+            <Scene state={state} me={me} />
+            <div className="card-body">
               <div className="buttons wrap">
                 {place?.activities.map((a) => (
                   <button
@@ -153,10 +188,16 @@ export function GameScreen({
                   </button>
                 ))}
               </div>
+              {todayLog.length > 0 && (
+                <ul className="log">
+                  {todayLog.map((l, i) => (
+                    <li key={i} className={l.kind}>
+                      {l.text}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <div className="buttons">
-                <button onClick={() => setChatOpen(true)} disabled={!partner}>
-                  {together ? '말 걸기' : '무전기'}
-                </button>
                 <button
                   className="primary"
                   disabled={mine.partDone || !canProgress}
@@ -165,19 +206,10 @@ export function GameScreen({
                   {mine.partDone ? '파트너 기다리는 중' : state.part === 2 ? '하루 마치기' : '이번 파트 마치기'}
                 </button>
               </div>
-            </>
-          )}
-          {todayLog.length > 0 && (
-            <ul className="log">
-              {todayLog.map((l, i) => (
-                <li key={i} className={l.kind}>
-                  {l.text}
-                </li>
-              ))}
-            </ul>
-          )}
-          {error && <p className="error">{error}</p>}
-        </section>
+            </div>
+          </section>
+        )}
+        {error && <p className="error">{error}</p>}
 
         {showRecords && (
           <section className="panel records">
@@ -197,15 +229,18 @@ export function GameScreen({
         )}
       </main>
 
-      {chatOpen && partner && (
+      {partner ? (
         <ChatPanel
           state={state}
           me={me}
-          onClose={() => setChatOpen(false)}
           onSend={(kind, text, expression) =>
             dispatch({ type: 'say', slot: me, kind, text, expression, id: crypto.randomUUID(), at: Date.now() })
           }
         />
+      ) : (
+        <aside className="chat empty">
+          <p className="muted">파트너가 들어오면 대화할 수 있어요.</p>
+        </aside>
       )}
     </div>
   );

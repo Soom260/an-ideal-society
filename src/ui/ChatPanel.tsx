@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { findPlace } from '../game/content';
-import { other, talkKind } from '../game/rules';
+import { talkKind } from '../game/rules';
 import { PART_NAMES, type Message, type Slot, type TeamState } from '../game/types';
 
 /** 무전 잡음 연출: 글자 수 제한 없이, 보여줄 때만 잡음을 섞는다 */
@@ -16,16 +16,13 @@ export function ChatPanel({
   state,
   me,
   onSend,
-  onClose,
 }: {
   state: TeamState;
   me: Slot;
   onSend: (kind: 'talk' | 'radio', text: string, expression?: string) => string | null;
-  onClose: () => void;
 }) {
   const kind = talkKind(state);
   const mine = state.players[me]!;
-  const partner = state.players[other(me)];
   const [text, setText] = useState('');
   const [expression, setExpression] = useState(mine.character.expressions[0]?.name ?? '');
   const [error, setError] = useState('');
@@ -42,10 +39,7 @@ export function ChatPanel({
     <aside className={`chat ${kind}`}>
       <header>
         <strong>{title}</strong>
-        <span className="muted">{partner?.character.name ?? '파트너 없음'}</span>
-        <button className="link" onClick={onClose} aria-label="닫기">
-          닫기
-        </button>
+        <span className="muted">{kind === 'talk' ? '같은 공간' : '떨어져 있음'}</span>
       </header>
       <div className="messages" ref={listRef}>
         {state.messages.map((m: Message) => {

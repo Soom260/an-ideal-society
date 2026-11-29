@@ -231,14 +231,15 @@ h1 {
 .game {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 1fr;
-  grid-template-rows: auto 1fr;
-}
-.game.with-chat {
-  grid-template-columns: 1fr 360px;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas:
+    'top top'
+    'strip strip'
+    'field chat';
 }
 .topbar {
-  grid-column: 1 / -1;
+  grid-area: top;
   display: flex;
   gap: 12px;
   align-items: center;
@@ -265,7 +266,43 @@ h1 {
 .presence.on::before {
   background: var(--radio);
 }
+
+/* 위쪽 대사 줄 */
+.strip {
+  grid-area: strip;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 16px;
+  background: var(--panel-2);
+  border-bottom: 2px solid var(--line);
+  min-height: 72px;
+}
+.strip p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.strip.radio p {
+  color: var(--radio);
+}
+.portrait {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  object-position: top;
+  border: 2px solid var(--line);
+  background: var(--bg);
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.speaker {
+  color: var(--accent);
+  font-size: 12px;
+}
+
 .field {
+  grid-area: field;
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -277,51 +314,157 @@ h1 {
   padding: 8px 12px;
   color: var(--accent);
 }
-.map {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px;
-}
-.tile {
-  min-height: 140px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  text-align: left;
+
+/* 지도·장면 카드 */
+.card {
   background: var(--panel);
-  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
-  background-size: 12px 12px;
-  background-position: -1px -1px;
+  border: 2px solid var(--line);
 }
-.tile.outside {
+.card-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  background: var(--bg);
+  border-bottom: 2px solid var(--line);
+}
+.card-head strong {
+  flex: 1;
+  padding-left: 4px;
+}
+.tab {
+  border-color: transparent;
+  background: none;
+}
+.tab.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.card-foot {
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 2px solid var(--line);
+  color: var(--muted);
+}
+.card-body {
+  padding: 12px;
+}
+
+/* 간이 지도 */
+.node-map {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  max-height: 60vh;
+  margin: 0 auto;
+  width: 100%;
+  background-color: var(--panel);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+.node-map.outside {
   background-color: var(--outside);
 }
-.tile.picked {
-  border-color: var(--accent);
+.links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
-.tile:disabled {
+.links line {
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+.node {
+  position: absolute;
+  transform: translate(-50%, -8px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  padding: 0;
+}
+.node:disabled {
   opacity: 1;
   cursor: default;
 }
-.tile-name {
+.node .dot {
+  width: 14px;
+  height: 14px;
+  background: var(--text);
+  border: 2px solid var(--bg);
+}
+.node.on .dot {
+  background: var(--accent);
+  outline: 2px solid var(--accent);
+}
+.node:hover:not(:disabled) .node-name {
+  color: var(--accent);
+}
+.node-name {
   background: var(--bg);
   padding: 0 4px;
+  white-space: nowrap;
 }
-.tile-area {
-  font-size: 11px;
-  color: var(--muted);
-  background: var(--bg);
-  padding: 0 4px;
-}
-.sprites {
-  margin-top: auto;
+.markers {
+  position: absolute;
+  bottom: 100%;
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.marker {
+  color: var(--radio);
+}
+.marker.mine {
+  color: var(--accent);
+}
+
+/* 장면 */
+.scene {
+  position: relative;
+}
+.scene-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 50vh;
+  object-fit: cover;
+  image-rendering: pixelated;
+  background: var(--bg);
+}
+.scene-image.empty {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background-image: repeating-linear-gradient(45deg, var(--panel) 0 10px, var(--bg) 10px 20px);
+}
+.scene-image.empty span {
+  background: var(--bg);
+  padding: 4px 8px;
+}
+.scene-people {
+  position: absolute;
+  left: 16px;
+  bottom: 12px;
+  display: flex;
+  gap: 12px;
   align-items: flex-end;
 }
-.actions p {
-  margin: 0 0 8px;
+.scene-people figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.scene-people figcaption {
+  font-size: 11px;
+  background: var(--bg);
+  padding: 0 4px;
 }
 .log {
   list-style: none;
@@ -345,39 +488,9 @@ h1 {
   margin-top: 8px;
 }
 
-/* RPG 대사 */
-.stage {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  min-height: 120px;
-}
-.standing {
-  height: 220px;
-  max-width: 40%;
-  object-fit: contain;
-  object-position: bottom;
-  margin-right: -24px;
-  position: relative;
-  z-index: 1;
-}
-.dialogue {
-  flex: 1;
-  background: var(--panel);
-  border: 3px double var(--accent);
-  padding: 12px 16px;
-  min-height: 90px;
-}
-.dialogue p {
-  margin: 4px 0 0;
-  white-space: pre-wrap;
-}
-.speaker {
-  color: var(--accent);
-}
-
 /* 카톡형 대화창 */
 .chat {
+  grid-area: chat;
   display: flex;
   flex-direction: column;
   border-left: 2px solid var(--line);
@@ -385,6 +498,9 @@ h1 {
   height: calc(100vh - 44px);
   position: sticky;
   top: 0;
+}
+.chat.empty {
+  padding: 16px;
 }
 .chat header {
   display: flex;
@@ -488,27 +604,29 @@ h1 {
   padding: 0 8px 8px;
 }
 
-/* 모바일: 대화창은 아래에서 올라오는 시트 */
+/* 모바일: 한 줄로 쌓고 채팅은 아래 */
 @media (max-width: 760px) {
-  .game.with-chat {
+  .game {
     grid-template-columns: 1fr;
-    padding-bottom: 60vh;
+    grid-template-areas:
+      'top'
+      'strip'
+      'field'
+      'chat';
   }
   .chat {
-    position: fixed;
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    position: static;
     height: 60vh;
     border-left: none;
-    border-top: 2px solid var(--accent);
-    z-index: 10;
+    border-top: 2px solid var(--line);
   }
   .topbar {
     gap: 6px 10px;
   }
-  .standing {
-    height: 160px;
+  .node-map {
+    aspect-ratio: 4 / 5;
+  }
+  .node-name {
+    font-size: 12px;
   }
 }
