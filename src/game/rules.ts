@@ -1,4 +1,4 @@
-import { canEnter, EVENTS, findActivity, findPlace } from './content';
+import { canEnter, EVENTS, EXP, findActivity, findPlace, gradeFor } from './content';
 import type { Action, LogLine, Part, PlayerState, Slot, TeamState } from './types';
 
 export class GameError extends Error {}
@@ -28,8 +28,18 @@ function need(state: TeamState, slot: Slot): PlayerState {
   return p;
 }
 
-function log(p: PlayerState, state: TeamState, kind: LogLine['kind'], text: string): PlayerState {
-  return { ...p, log: [...p.log, { day: state.day, part: state.part, kind, text }] };
+function log(p: PlayerState, state: TeamState, kind: LogLine['kind'], text: string, place?: string): PlayerState {
+  const line: LogLine = { day: state.day, part: state.part, kind, text, ...(place ? { place } : {}) };
+  return { ...p, log: [...p.log, line] };
+}
+
+/** 경험치를 얻고, 등급이 오르면 기록을 남긴다 */
+function gain(p: PlayerState, state: TeamState, amount: number): PlayerState {
+  const exp = (p.exp ?? 0) + amount;
+  const grade = Math.max(p.grade ?? 1, gradeFor(exp));
+  let next: PlayerState = { ...p, exp, grade };
+  if (grade > (p.grade ?? 1)) next = log(next, state, 'system', `열람 권한이 ${grade}등급으로 올랐다.`);
+  return next;
 }
 
 function withPlayer(state: TeamState, p: PlayerState): TeamState {
@@ -62,6 +72,7 @@ export function apply(state: TeamState, action: Action): TeamState {
         records: [],
         visited: [],
         grade: 1,
+        exp: 0,
       };
       return withPlayer(state, player);
     }
@@ -81,7 +92,7 @@ export function apply(state: TeamState, action: Action): TeamState {
       const b = next.players.B;
       if (a?.place && b?.place) {
         const arrive = (p: PlayerState): PlayerState =>
-          p.visited?.includes(p.place!) ? p : { ...p, visited: [...(p.visited ?? []), p.place!] };
+          p.visited?.includes(p.place!) ? p : gain({ ...p, visited: [...(p.visited ?? []), p.place!] }, state, EXP.newPlace);
         next = { ...next, phase: 'act', players: { A: arrive(a), B: arrive(b) } };
       }
       return next;
@@ -93,13 +104,13 @@ export function apply(state: TeamState, action: Action): TeamState {
       if (p.activity) throw new GameError('이번 파트의 활동은 이미 했습니다.');
       const act = findActivity(p.place!, action.activity);
       if (!act) throw new GameError('이 장소에서 할 수 없는 활동입니다.');
-      let me: PlayerState = { ...p, activity: act.id };
-      for (const line of act.script) me = log(me, state, 'script', line);
+      let me: PlayerState = gain({ ...p, activity: act.id }, state, EXP.activity);
+      for (const line of act.script) me = log(me, state, 'script', line, p.place!);
       let firedEvents = state.firedEvents;
       const ev = act.event ? EVENTS[act.event] : undefined;
       if (ev && !(ev.once && firedEvents.includes(ev.id))) {
-        for (const line of ev.text) me = log(me, state, 'event', line);
-        if (ev.record) me = { ...me, records: [...me.records, ev.record.id] };
+        for (const line of ev.text) me = log(me, state, 'event', line, p.place!);
+        if (ev.record) me = gain({ ...me, records: [...me.records, ev.record.id] }, state, EXP.record);
         firedEvents = [...firedEvents, ev.id];
       }
       return { ...withPlayer(state, me), firedEvents };

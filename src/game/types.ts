@@ -39,6 +39,8 @@ export interface LogLine {
   part: Part;
   text: string;
   kind: 'script' | 'event' | 'system';
+  /** 어느 장소에서 생긴 기록인지 (기록 열람의 지역별 정리용) */
+  place?: string;
 }
 
 export interface PlayerState {
@@ -56,8 +58,10 @@ export interface PlayerState {
   records: string[];
   /** 가 본 장소 id. 지도에서 속을 채워 보여준다 */
   visited?: string[];
-  /** 층 열람 권한 등급. 처음은 1 */
+  /** 층 열람 권한 등급. 처음은 1. 경험치가 차면 오른다 */
   grade?: number;
+  /** 누적 경험치 */
+  exp?: number;
   /** 밤에 잠들었는지 */
   asleep?: boolean;
 }

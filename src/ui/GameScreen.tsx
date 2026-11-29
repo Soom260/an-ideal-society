@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AREAS, findPlace, findRecord, type Area } from '../game/content';
+import { AREAS, findPlace, type Area } from '../game/content';
 import { other, samePlace } from '../game/rules';
 import { PART_NAMES, type Action, type Character, type Slot, type TeamState } from '../game/types';
 import { CharacterEditor } from './CharacterEditor';
@@ -8,7 +8,8 @@ import { NodeMap, SectionMap, type Marker } from './NodeMap';
 import { Sprite } from './Sprite';
 import { isReceiving, radioNoise, CHANNEL, SceneStatic } from './radio';
 import { Win } from './Win';
-import { dayLabel, HomeView, NIGHT_CLOCK, PART_CLOCK, RoomView, Transition, type TransitionInfo } from './Screens';
+import { ArchiveMini, ArchiveView } from './Archive';
+import { dayLabel, GrowthPanel, HomeView, NIGHT_CLOCK, PART_CLOCK, RoomView, Transition, type TransitionInfo } from './Screens';
 
 /** 초상: 올린 스탠딩(표정)이 있으면 그것, 없으면 SD 도트 */
 function Portrait({ character, expression }: { character: Character; expression?: string }) {
@@ -64,7 +65,12 @@ export function GameScreen({
   const partner = state.players[other(me)];
   const [area, setArea] = useState<Area>(findPlace(mine.place)?.area ?? '본청');
   const [editing, setEditing] = useState(false);
-  const [showRecords, setShowRecords] = useState(false);
+  /** 기록 열람 전체 화면 (열 항목 id) */
+  const [archive, setArchive] = useState<{ at?: string } | null>(null);
+  /** 열어 둔 소통 창: 대화 또는 무전 */
+  const [comm, setComm] = useState<'talk' | 'radio' | null>(null);
+  /** 창마다 마지막으로 본 메시지 시각 (안 읽은 표시용) */
+  const [seen, setSeen] = useState({ talk: 0, radio: 0 });
   const [error, setError] = useState('');
   /** 고르는 단계에서 홈을 보는지 지도를 보는지 (이미 골랐으면 지도) */
   const [view, setView] = useState<'home' | 'map'>(mine.place ? 'map' : 'home');
@@ -117,6 +123,25 @@ export function GameScreen({
   const canProgress = !!partner && partnerOnline;
   const place = findPlace(mine.place);
   const run = (a: Action) => setError(dispatch(a) ?? '');
+  const isHome = state.phase === 'choose' && view === 'home';
+  // 같은 공간이면 대화만, 떨어져 있으면 무전만. 홈에서는 둘 다 닫는다
+  const canTalk = together && !isHome;
+  const canRadio = !together && !isHome && !!partner;
+  useEffect(() => {
+    if ((comm === 'talk' && !canTalk) || (comm === 'radio' && !canRadio)) setComm(null);
+  }, [comm, canTalk, canRadio]);
+  const fromPartner = state.messages.filter((m) => m.from !== me);
+  const latest = (k: 'talk' | 'radio') =>
+    Math.max(
+      0,
+      ...fromPartner
+        .filter((m) => m.kind === k && (k === 'radio' || (m.day === state.day && m.part === state.part && !m.night)))
+        .map((m) => m.at),
+    );
+  const unread = { talk: latest('talk') > seen.talk, radio: latest('radio') > seen.radio };
+  useEffect(() => {
+    if (comm && latest(comm) > seen[comm]) setSeen((x) => ({ ...x, [comm]: latest(comm) }));
+  });
 
   // Q·E로 지도 탭(본청/외부) 넘기기
   useEffect(() => {
@@ -146,6 +171,10 @@ export function GameScreen({
         />
       </div>
     );
+  }
+
+  if (archive) {
+    return <ArchiveView state={state} me={me} initial={archive.at} onClose={() => setArchive(null)} />;
   }
 
   // 지도 표시: 내 선택은 늘 보이고, 상대 위치는 둘 다 고른 뒤에만 보인다
@@ -205,7 +234,7 @@ export function GameScreen({
               partnerOnline={partnerOnline}
               canProgress={canProgress}
               onInvestigate={() => setView('map')}
-              onRecords={() => setShowRecords(true)}
+              onRecords={() => setArchive({})}
               onCharacter={() => setEditing(true)}
               onLogout={onLogout}
             />
@@ -254,6 +283,11 @@ export function GameScreen({
           </Win>
         )}
 
+        {isHome ? (
+          <Win title="status.log" className="dialogue">
+            <GrowthPanel player={mine} />
+          </Win>
+        ) : (
         <Win title="대사.log" className="dialogue">
           <div className="dialogue-row">
             <Portrait character={speaker ?? mine.character} expression={lastLine?.expression} />
@@ -327,6 +361,7 @@ export function GameScreen({
             </div>
           </div>
         </Win>
+        )}
       </div>
 
       <div className="col-side">
@@ -357,8 +392,8 @@ export function GameScreen({
             </dl>
           </div>
           <div className="id-links">
-            <button className="link" onClick={() => setShowRecords(!showRecords)}>
-              내 기록 ({mine.records.length})
+            <button className="link" onClick={() => setArchive({})}>
+              기록 열람
             </button>
             <button className="link" onClick={() => setEditing(true)}>
               캐릭터
@@ -369,39 +404,57 @@ export function GameScreen({
           </div>
         </Win>
 
-        {showRecords && (
-          <Win title="records.txt" className="records">
-            <p className="hint">여기 있는 기록은 나만 볼 수 있어요.</p>
-            {mine.records.length === 0 && <p className="muted">아직 찾은 기록이 없어요.</p>}
-            {mine.records.map((id) => {
-              const r = findRecord(id);
-              return (
-                <article key={id}>
-                  <h4>{r?.title}</h4>
-                  <p>{r?.body}</p>
-                </article>
-              );
-            })}
+        {isHome ? (
+          <Win title="archive.idx" className="archive-win">
+            <ArchiveMini state={state} me={me} onOpen={(at) => setArchive({ at })} />
           </Win>
+        ) : (
+          <>
+            <div className="comm-dock">
+              <button
+                className={`dock-btn radio ${comm === 'radio' ? 'on' : ''} ${unread.radio && comm !== 'radio' ? 'unread' : ''}`}
+                disabled={!canRadio}
+                onClick={() => setComm(comm === 'radio' ? null : 'radio')}
+                title={together ? '같은 공간에서는 직접 말한다' : undefined}
+              >
+                ≋ 무전 {unread.radio && comm !== 'radio' && <span className="badge">수신</span>}
+              </button>
+              <button
+                className={`dock-btn talk ${comm === 'talk' ? 'on' : ''} ${unread.talk && comm !== 'talk' ? 'unread' : ''}`}
+                disabled={!canTalk}
+                onClick={() => setComm(comm === 'talk' ? null : 'talk')}
+                title={!together ? '같은 장소에 있을 때만 대화할 수 있다' : undefined}
+              >
+                ▤ 대화 {unread.talk && comm !== 'talk' && <span className="badge">새 말</span>}
+              </button>
+            </div>
+            {comm && partner && (
+              <Win
+                title={comm === 'talk' ? `대화 — ${place?.name} · ${dayLabel(state.day)} ${PART_NAMES[state.part]}` : `무전 — ${CHANNEL}`}
+                className={`chat-win ${comm}`}
+                extra={comm === 'radio' && receiving ? <span className="rx">● 수신 중</span> : undefined}
+              >
+                <ChatPanel
+                  state={state}
+                  me={me}
+                  kind={comm}
+                  onSend={(kind, text, expression) =>
+                    dispatch({ type: 'say', slot: me, kind, text, expression, id: crypto.randomUUID(), at: Date.now() })
+                  }
+                />
+              </Win>
+            )}
+            {!comm && (
+              <p className="muted small comm-hint">
+                {!partner
+                  ? '파트너가 들어오면 소통할 수 있다.'
+                  : together
+                    ? '같은 장소에 있다. 대화를 켜면 새 대화 창이 열린다.'
+                    : '떨어져 있다. 무전을 켜면 지난 무전도 위로 올려 볼 수 있다.'}
+              </p>
+            )}
+          </>
         )}
-
-        <Win
-          title={together ? `대화 - ${place?.name}` : `무전 — ${CHANNEL}`}
-          className={`chat-win ${together ? 'talk' : 'radio'}`}
-          extra={!together && receiving ? <span className="rx">● 수신 중</span> : undefined}
-        >
-          {partner ? (
-            <ChatPanel
-              state={state}
-              me={me}
-              onSend={(kind, text, expression) =>
-                dispatch({ type: 'say', slot: me, kind, text, expression, id: crypto.randomUUID(), at: Date.now() })
-              }
-            />
-          ) : (
-            <p className="muted pad">파트너가 들어오면 대화할 수 있어요.</p>
-          )}
-        </Win>
       </div>
     </div>
   );

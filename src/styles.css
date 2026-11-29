@@ -1295,3 +1295,405 @@ h1 {
     font-size: 32px;
   }
 }
+
+/* ── 홈: 등급·경험치 ── */
+.growth {
+  display: flex;
+  gap: 14px;
+  padding: 10px 12px;
+}
+.growth-grade {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 90px;
+  padding: 6px 8px;
+  border: 2px solid var(--r1);
+  background: var(--v0);
+}
+.growth-grade b {
+  font-size: 44px;
+  line-height: 1;
+  color: var(--n4);
+}
+.growth-grade small {
+  color: var(--muted);
+}
+.growth-main {
+  flex: 1;
+  min-width: 0;
+}
+.growth-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.seg-bar.big i {
+  width: 12px;
+  height: 14px;
+}
+.seg-bar.big i.on {
+  background: var(--n2);
+}
+.growth-main p {
+  margin: 4px 0 6px;
+}
+.growth-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 12px;
+  font-size: 12px;
+  color: var(--u2);
+}
+.growth-steps li {
+  display: flex;
+  gap: 8px;
+}
+.growth-steps li b {
+  white-space: nowrap;
+}
+.growth-steps li.got {
+  color: var(--n3);
+}
+.growth-steps li.got b::before {
+  content: '■ ';
+  color: var(--r1);
+}
+
+/* ── 기록 인덱스 (미니·전체 공용) ── */
+.idx-item {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  border-left: 2px solid transparent;
+  padding: 3px 8px;
+  font-size: 13px;
+}
+.idx-item.d1 {
+  padding-left: 22px;
+  font-size: 12px;
+}
+.idx-item.d1::before {
+  content: '└';
+  position: absolute;
+  left: 9px;
+  color: var(--u2);
+}
+.idx-item:hover:not(:disabled) {
+  background: var(--v2);
+  border-left-color: var(--n3);
+}
+.idx-item.on {
+  background: var(--v2);
+  border-left-color: var(--r1);
+  color: var(--n4);
+}
+.idx-item.locked {
+  color: var(--u2);
+}
+.idx-item:disabled {
+  opacity: 1;
+}
+.idx-meta {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.idx-item.locked .idx-meta {
+  color: var(--u1);
+}
+.archive-win {
+  flex: 1;
+  min-height: 320px;
+}
+.archive-win .win-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.archive-mini {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 8px;
+  gap: 6px;
+}
+.mini-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 2px solid var(--u1);
+  padding-bottom: 6px;
+}
+.mini-list {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--v0);
+  border: 1px solid var(--u0);
+  padding: 4px 0;
+}
+.mini-open {
+  align-self: stretch;
+}
+
+/* ── 기록 열람 전체 화면 ── */
+.archive {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 16px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.archive-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  border-bottom: 2px solid var(--u1);
+  padding-bottom: 8px;
+}
+.archive-title {
+  font-size: 18px;
+  color: var(--n4);
+  flex: 1;
+}
+.archive-body {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.archive-index {
+  background: var(--v0);
+  border: 2px solid var(--line);
+  padding: 8px 0;
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+}
+.idx-section + .idx-section {
+  margin-top: 10px;
+  border-top: 1px dashed var(--u1);
+  padding-top: 8px;
+}
+.idx-title {
+  display: block;
+  padding: 2px 10px 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.idx-title i {
+  font-style: normal;
+  background: var(--r1);
+  color: var(--n4);
+  padding: 0 5px;
+  margin-right: 4px;
+}
+/* 파일 한 장: 접힌 서류철 탭 + 줄 노트 */
+.note {
+  min-width: 0;
+}
+.note-tab {
+  display: inline-block;
+  background: var(--n3);
+  color: var(--v0);
+  padding: 2px 16px 2px 10px;
+  font-size: 12px;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 100%, 0 100%);
+}
+.note-paper {
+  --ink: var(--v0);
+  background-color: var(--n4);
+  background-image: repeating-linear-gradient(0deg, transparent 0 23px, var(--n3) 23px 24px);
+  background-position: 0 6px;
+  color: var(--ink);
+  border-top: 4px solid var(--n3);
+  padding: 16px 22px 24px 40px;
+  min-height: 60vh;
+  line-height: 24px;
+  position: relative;
+}
+.note-paper::before {
+  content: '';
+  position: absolute;
+  left: 26px;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid var(--r1);
+}
+.note-paper h2 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  line-height: 32px;
+  color: var(--ink);
+}
+.note-paper h3 {
+  margin: 16px 0 0;
+  font-size: 14px;
+  color: var(--r1);
+}
+.note-paper h3::before {
+  content: '// ';
+}
+.note-paper p,
+.note-paper ul {
+  margin: 0;
+}
+.note-lead {
+  color: var(--u1);
+}
+.note-empty {
+  color: var(--u2);
+}
+.note-photo {
+  display: block;
+  width: min(384px, 100%);
+  image-rendering: pixelated;
+  border: 2px solid var(--v0);
+  margin: 8px 0;
+}
+.note-list,
+.note-day ul,
+.note-talk {
+  list-style: none;
+  padding: 0;
+}
+.note-list li::before {
+  content: '▸ ';
+  color: var(--r1);
+}
+.note-list li.locked {
+  color: var(--u2);
+}
+.note-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--ink);
+  text-decoration: underline;
+}
+.note-link:hover:not(:disabled) {
+  color: var(--r1);
+}
+.note-day {
+  margin-top: 4px;
+}
+.note-day > b {
+  display: block;
+}
+.note-paper .tag {
+  font-size: 11px;
+  background: var(--n3);
+  color: var(--v0);
+  padding: 0 4px;
+  margin-right: 6px;
+}
+.note-day li.event {
+  color: var(--r1);
+}
+.note-day li.system {
+  color: var(--u1);
+}
+.note-talk li {
+  display: flex;
+  gap: 6px;
+}
+.note-talk .who {
+  min-width: 56px;
+  font-weight: bold;
+}
+.note-talk li.radio .tag {
+  background: var(--n0);
+  color: var(--n4);
+}
+.note-talk .said {
+  flex: 1;
+}
+.note-record {
+  border: 2px solid var(--v0);
+  background: var(--n3);
+  padding: 4px 10px;
+  margin-top: 6px;
+}
+.note-record h4 {
+  margin: 0;
+}
+.note-record small {
+  color: var(--r1);
+}
+.note-record.locked {
+  background: repeating-linear-gradient(-45deg, var(--n3) 0 3px, var(--n2) 3px 6px);
+  color: var(--u1);
+  border-style: dashed;
+}
+
+/* ── 조사 중 소통: 무전·대화 켜기 ── */
+.comm-dock {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.dock-btn {
+  padding: 8px 10px;
+  background: var(--v0);
+  border: 2px solid var(--u1);
+  text-align: left;
+}
+.dock-btn.on {
+  border-color: var(--n3);
+  background: var(--v2);
+}
+.dock-btn.radio.on {
+  border-color: var(--r1);
+}
+.dock-btn .badge {
+  font-size: 11px;
+  background: var(--r1);
+  color: var(--n4);
+  padding: 0 5px;
+  margin-left: 4px;
+  animation: blink 1s steps(1) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+.comm-hint {
+  margin: 0;
+  padding: 0 4px;
+}
+
+@media (max-width: 900px) {
+  .archive-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .archive-index {
+    position: static;
+    max-height: 40vh;
+  }
+  .note-paper {
+    padding: 12px 12px 20px 30px;
+  }
+  .note-paper::before {
+    left: 18px;
+  }
+  .growth {
+    flex-direction: column;
+  }
+  .growth-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { apply, GameError, newTeam } from './rules';
+import { gradeFor } from './content';
 import type { Action, Character, TeamState } from './types';
 
 const char = (name: string): Character => ({ name, sd: { hairStyle: 0, hairColor: 0, skin: 0, outfit: 0 }, expressions: [] });
@@ -77,6 +78,18 @@ describe('하루 3분할 동기 진행', () => {
 });
 
 describe('권한 등급', () => {
+  it('새 장소·활동·정보 발견으로 경험치가 쌓이고 등급이 오른다', () => {
+    let s = run(team(), { type: 'choosePlace', slot: 'A', place: 'store' }, { type: 'choosePlace', slot: 'B', place: 'store' });
+    expect(s.players.A?.exp).toBe(10);
+    s = apply(s, { type: 'doActivity', slot: 'A', activity: 'store-search' });
+    expect(s.players.A?.exp).toBe(50);
+    expect(s.players.A?.log.find((l) => l.kind === 'event')?.place).toBe('store');
+    expect(s.players.A?.grade).toBe(1);
+    s = { ...s, players: { ...s.players, A: { ...s.players.A!, exp: 55 } } };
+    s = apply(s, { type: 'endPart', slot: 'A' });
+    expect(gradeFor(70)).toBe(2);
+  });
+
   it('등급이 모자라거나 특별 열람인 층은 못 고른다', () => {
     expect(() => apply(team(), { type: 'choosePlace', slot: 'A', place: 'comm' })).toThrow(GameError);
     expect(() => apply(team(), { type: 'choosePlace', slot: 'A', place: 'archive' })).toThrow(GameError);

@@ -1,19 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
-import { talkKind } from '../game/rules';
 import { PART_NAMES, type Message, type Slot, type TeamState } from '../game/types';
 import { isReceiving, radioNoise, Waveform } from './radio';
 import { EXPRESSION_MARK, parseExpression } from '../game/expression';
 
+/**
+ * 대화 창 또는 무전 창.
+ * 대화는 조사할 때마다 새 창으로 시작한다(이번 파트의 대화만). 지난 대화는 홈의 기록 열람에서 본다.
+ * 무전은 위로 올리면 지난 무전을 이어서 볼 수 있다.
+ */
 export function ChatPanel({
   state,
   me,
+  kind,
   onSend,
 }: {
   state: TeamState;
   me: Slot;
+  kind: 'talk' | 'radio';
   onSend: (kind: 'talk' | 'radio', text: string, expression?: string) => string | null;
 }) {
-  const kind = talkKind(state);
+  const shown = state.messages.filter((m) =>
+    kind === 'radio'
+      ? m.kind === 'radio'
+      : m.kind === 'talk' && m.day === state.day && m.part === state.part && !m.night,
+  );
   const mine = state.players[me]!;
   const [text, setText] = useState('');
   const names = mine.character.expressions.map((x) => x.name);
@@ -39,7 +49,7 @@ export function ChatPanel({
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [state.messages.length]);
+  }, [shown.length]);
 
   let lastStamp = '';
 
@@ -51,7 +61,8 @@ export function ChatPanel({
         </div>
       )}
       <div className="messages" ref={listRef}>
-        {state.messages.map((m: Message) => {
+        {kind === 'talk' && shown.length === 0 && <p className="muted pad small">새 대화. 지난 대화는 홈의 기록 열람에서 볼 수 있다.</p>}
+        {shown.map((m: Message) => {
           const stamp = `${m.day}일차 ${m.night ? '밤' : PART_NAMES[m.part]}`;
           const showStamp = stamp !== lastStamp;
           lastStamp = stamp;

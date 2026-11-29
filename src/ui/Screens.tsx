@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
-import { PART_NAMES, type Character, type Slot, type TeamState } from '../game/types';
-import { img } from '../game/content';
+import { PART_NAMES, type Character, type PlayerState, type Slot, type TeamState } from '../game/types';
+import { EXP, GRADE_EXP, img, MAX_GRADE, PLACES } from '../game/content';
 import { Sprite } from './Sprite';
 
 /** 파트별 시각 (화면 연출용) */
@@ -259,6 +259,52 @@ export function RoomView({
           <button onClick={() => onSleep(false)}>일어나기</button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** 홈 아래: 열람 권한 등급과 경험치 현황 */
+export function GrowthPanel({ player }: { player: PlayerState }) {
+  const exp = player.exp ?? 0;
+  const grade = player.grade ?? 1;
+  const max = grade >= MAX_GRADE;
+  const from = GRADE_EXP[grade] ?? 0;
+  const to = max ? from : GRADE_EXP[grade + 1];
+  const segs = 20;
+  const filled = max ? segs : Math.floor(((exp - from) / (to - from)) * segs);
+  const unlocks = Array.from({ length: MAX_GRADE }, (_, i) => i + 1).map((g) => ({
+    g,
+    floors: PLACES.filter((p) => p.grade === g).map((p) => p.name),
+  }));
+  return (
+    <div className="growth">
+      <div className="growth-grade">
+        <span className="hud-label">CLEARANCE</span>
+        <b>{grade}</b>
+        <small>등급</small>
+      </div>
+      <div className="growth-main">
+        <span className="hud-label">EXP</span>
+        <div className="growth-bar">
+          <SegBar value={filled} total={segs} className="big" />
+          <span>
+            {exp}
+            {!max && ` / ${to}`}
+          </span>
+        </div>
+        <p className="muted small">
+          {max ? '최고 등급이다.' : `다음 등급까지 ${to - exp}`} · (임시) 새 장소 +{EXP.newPlace} · 활동 +{EXP.activity} · 정보 발견 +
+          {EXP.record}
+        </p>
+        <ol className="growth-steps">
+          {unlocks.map(({ g, floors }) => (
+            <li key={g} className={g <= grade ? 'got' : ''}>
+              <b>{g}등급</b>
+              <span>{floors.length ? floors.join(', ') : g === 1 ? '기본 층' : '—'}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
     </div>
   );
 }

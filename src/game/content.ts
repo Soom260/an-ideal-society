@@ -300,6 +300,38 @@ export const EVENTS: Record<string, GameEvent> = {
   },
 };
 
+/** 기록 열람의 지역 분류. area가 없는 지역은 아직 갈 수 없다(잠김) */
+export interface Region {
+  id: string;
+  name: string;
+  area?: Area;
+  desc: string;
+}
+export const REGIONS: Region[] = [
+  { id: 'hq', name: '본청', area: '본청', desc: '(임시) 본부 건물. 층마다 열람 권한이 다르다.' },
+  { id: 'gwanak', name: '관악', area: '외부', desc: '(임시) 물에 잠긴 관악 군도. 정착민과 폐허가 섞여 있다.' },
+  { id: 'mandeok', name: '만덕', desc: '(임시) 아직 접촉하지 못한 지역.' },
+];
+
+/** 경험치와 등급 (임시 수치). GRADE_EXP[n] = n등급이 되는 데 필요한 누적 경험치 */
+export const GRADE_EXP = [0, 0, 60, 160, 320];
+export const MAX_GRADE = GRADE_EXP.length - 1;
+export const EXP = { newPlace: 10, activity: 10, record: 30 };
+export function gradeFor(exp: number): number {
+  let g = 1;
+  for (let i = 1; i <= MAX_GRADE; i++) if (exp >= GRADE_EXP[i]) g = i;
+  return g;
+}
+
+/** 이 장소에서 찾을 수 있는 기록 id들 */
+export function recordsAt(placeId: string): string[] {
+  const place = findPlace(placeId);
+  return (place?.activities ?? []).flatMap((a) => {
+    const r = a.event ? EVENTS[a.event]?.record : undefined;
+    return r ? [r.id] : [];
+  });
+}
+
 /** 이 등급으로 들어갈 수 있는 장소인지 */
 export function canEnter(place: Place, grade: number): boolean {
   if (place.grade === undefined) return true;
