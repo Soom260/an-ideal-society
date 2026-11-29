@@ -39,6 +39,9 @@ export function CharacterEditor({
 }) {
   const [c, setC] = useState<Character>(initial ?? EMPTY);
   const [exprName, setExprName] = useState('');
+  /** 고른 스탠딩 사진. '추가'를 눌러야 목록에 들어간다 */
+  const [pending, setPending] = useState<string | null>(null);
+  const [fileKey, setFileKey] = useState(0);
   const [error, setError] = useState('');
 
   const setSd = (patch: Partial<SdLook>) => setC({ ...c, sd: { ...c.sd, ...patch } });
@@ -52,16 +55,26 @@ export function CharacterEditor({
     }
   }
 
-  async function uploadExpression(file?: File) {
+  async function pickExpression(file?: File) {
     if (!file) return;
-    const name = exprName.trim() || `표정 ${c.expressions.length + 1}`;
     try {
-      const src = await loadImage(file, 480);
-      setC({ ...c, expressions: [...c.expressions, { name, src }] });
-      setExprName('');
+      setPending(await loadImage(file, 480));
+      setError('');
     } catch (e) {
       setError((e as Error).message);
     }
+  }
+
+  function addExpression() {
+    const name = exprName.trim();
+    if (!pending) return setError('스탠딩 사진을 먼저 골라 주세요.');
+    if (!name) return setError('표정 이름을 적어야 추가할 수 있어요.');
+    if (c.expressions.some((x) => x.name === name)) return setError('같은 이름의 표정이 이미 있어요.');
+    setC({ ...c, expressions: [...c.expressions, { name, src: pending }] });
+    setPending(null);
+    setExprName('');
+    setFileKey((k) => k + 1);
+    setError('');
   }
 
   return (
@@ -143,11 +156,26 @@ export function CharacterEditor({
           ))}
         </div>
         <div className="expr-add">
-          <input placeholder="표정 이름 (예: 평소)" value={exprName} onChange={(e) => setExprName(e.target.value)} />
+          <div className="expr-pending">{pending ? <img src={pending} alt="고른 스탠딩" /> : <span className="muted">사진</span>}</div>
           <label className="file">
-            스탠딩 올리기
-            <input type="file" accept="image/*" onChange={(e) => uploadExpression(e.target.files?.[0])} />
+            {pending ? '사진 바꾸기' : '사진 고르기'}
+            <input key={fileKey} type="file" accept="image/*" onChange={(e) => pickExpression(e.target.files?.[0])} />
           </label>
+          <input
+            placeholder="표정 이름 (예: 평소)"
+            value={exprName}
+            maxLength={12}
+            onChange={(e) => setExprName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                addExpression();
+              }
+            }}
+          />
+          <button type="button" className="primary" disabled={!pending || !exprName.trim()} onClick={addExpression}>
+            추가
+          </button>
         </div>
       </section>
 

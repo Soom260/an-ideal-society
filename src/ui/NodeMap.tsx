@@ -1,9 +1,101 @@
+import { useEffect, useState } from 'react';
 import { AREA_MAPS, canEnter, findPlace, MAP_H, MAP_W, PLACES, type Area, type Place } from '../game/content';
 
 export interface Marker {
   place: string;
   label: string;
   mine: boolean;
+}
+
+type Dir = 'up' | 'down' | 'left' | 'right';
+const KEY_DIR: Record<string, Dir> = {
+  ArrowUp: 'up',
+  KeyW: 'up',
+  ArrowDown: 'down',
+  KeyS: 'down',
+  ArrowLeft: 'left',
+  KeyA: 'left',
+  ArrowRight: 'right',
+  KeyD: 'right',
+};
+const VEC: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+function typing(e: KeyboardEvent) {
+  const t = e.target as HTMLElement | null;
+  return !!t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable);
+}
+
+/** 방향으로 가장 가까운 장소. 앞쪽에 있는 곳 중 옆으로 덜 벗어난 곳을 고른다 */
+export function nearestInDirection(from: Place, candidates: Place[], dir: Dir): Place | null {
+  const [vx, vy] = VEC[dir];
+  let best: Place | null = null;
+  let bestScore = Infinity;
+  for (const p of candidates) {
+    if (p.id === from.id) continue;
+    const dx = p.x - from.x;
+    const dy = p.y - from.y;
+    const ahead = dx * vx + dy * vy;
+    if (ahead <= 0) continue;
+    const side = Math.abs(dx * vy - dy * vx);
+    const score = ahead + side * 2;
+    if (score < bestScore) {
+      bestScore = score;
+      best = p;
+    }
+  }
+  return best;
+}
+
+/**
+ * 키보드로 장소 고르기. WASD·방향키로 커서(조준경)를 옮기고 Enter로 그 장소에 간다.
+ * 커서는 처음엔 내가 고른 곳에 있다.
+ */
+function useMapCursor(
+  places: Place[],
+  current: string | null,
+  disabled: boolean,
+  move: (from: Place | null, dir: Dir) => Place | null,
+  onPick: (id: string) => void,
+) {
+  const [cursor, setCursor] = useState<string | null>(current);
+  useEffect(() => setCursor(current), [current]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (typing(e) || e.altKey || e.ctrlKey || e.metaKey) return;
+      const dir = KEY_DIR[e.code];
+      const from = places.find((p) => p.id === cursor) ?? null;
+      if (dir) {
+        e.preventDefault();
+        const next = move(from, dir);
+        if (next) setCursor(next.id);
+      } else if (e.key === 'Enter' && from && !disabled && from.id !== current) {
+        e.preventDefault();
+        onPick(from.id);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  return [cursor, setCursor] as const;
+}
+
+/** 조준경. 옮겨 갈 때 미끄러지듯 가고, 도착하면 줄었다가 늘어나며 자리 잡는다 */
+function Reticle({ place, r, arm, inner }: { place: Place; r: number; arm: number; inner: number }) {
+  const a = r * 0.354;
+  const b = r * 0.937;
+  return (
+    <g className="reticle" style={{ transform: `translate(${place.x}px, ${place.y}px)` }} shapeRendering="auto">
+      <g key={place.id} className="reticle-body">
+        {[0, 90, 180, 270].map((deg) => (
+          <path key={deg} d={`M ${a} ${-b} A ${r} ${r} 0 0 1 ${b} ${-a}`} transform={`rotate(${deg})`} />
+        ))}
+        <line x1={-arm} y1={0} x2={-inner} y2={0} />
+        <line x1={inner} y1={0} x2={arm} y2={0} />
+        <line x1={0} y1={-arm} x2={0} y2={-inner} />
+        <line x1={0} y1={inner} x2={0} y2={arm} />
+      </g>
+    </g>
+  );
 }
 
 /**
@@ -29,7 +121,14 @@ export function NodeMap({
 }) {
   const places = PLACES.filter((p) => p.area === area);
   const bg = AREA_MAPS[area];
-  const cur = places.find((p) => p.id === current);
+  const [cursor, setCursor] = useMapCursor(
+    places,
+    current,
+    disabled,
+    (from, dir) => (from ? nearestInDirection(from, places, dir) : places[0] ?? null),
+    onPick,
+  );
+  const cur = places.find((p) => p.id === cursor);
   const pct = (v: number, max: number) => `${(v / max) * 100}%`;
 
   return (
@@ -47,27 +146,20 @@ export function NodeMap({
         {places.map((p) => (
           <circle key={p.id} className={visited.includes(p.id) ? 'spot visited' : 'spot'} cx={p.x} cy={p.y} r={3.5} />
         ))}
-        {cur && (
-          <g className="reticle" transform={`translate(${cur.x} ${cur.y})`}>
-            {[0, 90, 180, 270].map((deg) => (
-              <path key={deg} d="M 4.6 -12.2 A 13 13 0 0 1 12.2 -4.6" transform={`rotate(${deg})`} />
-            ))}
-            <line x1={-18} y1={0} x2={-7} y2={0} />
-            <line x1={7} y1={0} x2={18} y2={0} />
-            <line x1={0} y1={-18} x2={0} y2={-7} />
-            <line x1={0} y1={7} x2={0} y2={18} />
-          </g>
-        )}
+        {cur && <Reticle place={cur} r={13} arm={18} inner={7} />}
       </svg>
       {places.map((p) => {
         const here = markers.filter((m) => m.place === p.id && !m.mine);
         return (
           <button
             key={p.id}
-            className={`node ${current === p.id ? 'on' : ''}`}
+            className={`node ${current === p.id ? 'on' : ''} ${cursor === p.id ? 'cursor' : ''}`}
             style={{ left: pct(p.x, MAP_W), top: pct(p.y, MAP_H) }}
             disabled={disabled}
-            onClick={() => onPick(p.id)}
+            onClick={() => {
+              setCursor(p.id);
+              onPick(p.id);
+            }}
             aria-label={p.name}
           >
             <span className="node-name">
@@ -107,8 +199,22 @@ export function SectionMap({
 }) {
   const floors = PLACES.filter((p) => p.area === '본청' && p.floor);
   const bg = AREA_MAPS['본청'];
-  const cur = floors.find((p) => p.id === current);
   const open = floors.filter((p) => canEnter(p, grade));
+  const [cursor, setCursor] = useMapCursor(
+    open,
+    current,
+    disabled,
+    (from, dir) => {
+      // 위아래로 열린 층만 오간다 (위층이 배열 앞쪽)
+      if (!from) return open.find((p) => p.id === 'lobby') ?? open[open.length - 1] ?? null;
+      const i = open.findIndex((p) => p.id === from.id);
+      if (dir === 'up') return open[i - 1] ?? null;
+      if (dir === 'down') return open[i + 1] ?? null;
+      return null;
+    },
+    onPick,
+  );
+  const cur = floors.find((p) => p.id === cursor);
   const short = (p: Place) => p.name.split(' ')[0];
   const range = open.length ? `${short(open[open.length - 1])} ~ ${short(open[0])}` : '없음';
   const pct = (v: number, max: number) => `${(v / max) * 100}%`;
@@ -141,17 +247,7 @@ export function SectionMap({
             </g>
           );
         })}
-        {cur && (
-          <g className="reticle" transform={`translate(${cur.x} ${cur.y})`} shapeRendering="auto">
-            {[0, 90, 180, 270].map((deg) => (
-              <path key={deg} d="M 3.9 -10.3 A 11 11 0 0 1 10.3 -3.9" transform={`rotate(${deg})`} />
-            ))}
-            <line x1={-15} y1={0} x2={-6} y2={0} />
-            <line x1={6} y1={0} x2={15} y2={0} />
-            <line x1={0} y1={-15} x2={0} y2={-6} />
-            <line x1={0} y1={6} x2={0} y2={15} />
-          </g>
-        )}
+        {cur && <Reticle place={cur} r={11} arm={15} inner={6} />}
       </svg>
       <div className="section-title">
         <span>본청 본부 · 단면도 &nbsp;SEC A-A'</span>
@@ -178,10 +274,13 @@ export function SectionMap({
         return (
           <button
             key={p.id}
-            className={`floor ${locked ? 'locked' : ''} ${current === p.id ? 'on' : ''}`}
+            className={`floor ${locked ? 'locked' : ''} ${current === p.id ? 'on' : ''} ${cursor === p.id ? 'cursor' : ''}`}
             style={{ left: pct(p.x - 8, MAP_W), top: pct(y, MAP_H), width: pct(MAP_W - 4 - (p.x - 8), MAP_W), height: pct(h, MAP_H) }}
             disabled={disabled || locked}
-            onClick={() => onPick(p.id)}
+            onClick={() => {
+              setCursor(p.id);
+              onPick(p.id);
+            }}
             aria-label={p.name}
           >
             <span className="floor-label" style={{ left: pct(lx - (p.x - 8), MAP_W - 4 - (p.x - 8)), top: pct(ly - y, h) }}>

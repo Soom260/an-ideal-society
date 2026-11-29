@@ -52,6 +52,8 @@
 body {
   margin: 0;
   min-height: 100vh;
+  font-family: 'Galmuri11', monospace;
+  color: var(--text);
   font-size: 14px;
   line-height: 1.6;
   background-color: var(--bg);
@@ -61,9 +63,16 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
-  color: inherit;
+  font-family: 'Galmuri11', monospace;
+  color: var(--text);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 button {
@@ -93,7 +102,10 @@ button.link {
 }
 
 input,
-select {
+select,
+textarea {
+  -webkit-text-fill-color: currentColor;
+  caret-color: var(--text);
   background: var(--v1);
   border: 2px solid var(--line);
   padding: 6px 8px;
@@ -290,6 +302,27 @@ h1 {
   align-items: center;
   margin-top: 8px;
 }
+.expr-add input:not([type='file']) {
+  flex: 1;
+  min-width: 120px;
+}
+.expr-pending {
+  width: 48px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  background: var(--v1);
+  border: 2px dashed var(--line);
+  font-size: 11px;
+}
+.expr-pending {
+  overflow: hidden;
+}
+.expr-pending img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
 
 .sprite {
   image-rendering: pixelated;
@@ -389,6 +422,49 @@ h1 {
   stroke: var(--r1);
   stroke-width: 1;
 }
+/* 조준경: 조금 지나쳤다 돌아오며 미끄러지고, 도착하면 줄었다가 늘어나며 자리 잡는다 */
+.map-svg .reticle {
+  transition: transform 340ms cubic-bezier(0.34, 1.45, 0.5, 1);
+}
+.map-svg .reticle-body {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: reticle-squish 460ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+@keyframes reticle-squish {
+  0% {
+    transform: scale(1);
+  }
+  22% {
+    transform: scale(0.5) rotate(-12deg);
+  }
+  55% {
+    transform: scale(1.22) rotate(4deg);
+  }
+  78% {
+    transform: scale(0.93);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-svg .reticle {
+    transition: none;
+  }
+  .map-svg .reticle-body {
+    animation: none;
+  }
+}
+.map-keys {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 4px 8px 0;
+}
+.node.cursor .node-name {
+  border-color: var(--r1);
+  color: var(--n4);
+}
 .node {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -484,8 +560,13 @@ h1 {
   line-height: 1;
   color: var(--n3);
 }
-.floor.on .floor-label {
+.floor.on .floor-label,
+.floor.cursor .floor-label {
   color: var(--n4);
+}
+.floor.cursor .floor-label::before {
+  content: '▸ ';
+  color: var(--r1);
 }
 .floor.locked .floor-label,
 .lock-tag {
@@ -638,6 +719,7 @@ h1 {
 }
 .identity dd {
   margin: 0;
+  color: var(--text);
 }
 .id-links {
   display: flex;

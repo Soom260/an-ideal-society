@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AREAS, findPlace, findRecord, type Area } from '../game/content';
 import { other, samePlace } from '../game/rules';
 import { PART_NAMES, type Action, type Character, type Slot, type TeamState } from '../game/types';
@@ -71,6 +71,20 @@ export function GameScreen({
   const canProgress = !!partner && partnerOnline;
   const place = findPlace(mine.place);
   const run = (a: Action) => setError(dispatch(a) ?? '');
+
+  // Q·E로 지도 탭(본청/외부) 넘기기
+  useEffect(() => {
+    if (state.phase !== 'choose' || editing) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return;
+      if (e.code !== 'KeyQ' && e.code !== 'KeyE') return;
+      const step = e.code === 'KeyQ' ? -1 : 1;
+      setArea((a) => AREAS[(AREAS.indexOf(a) + step + AREAS.length) % AREAS.length]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [state.phase, editing]);
 
   if (editing) {
     return (
@@ -151,6 +165,7 @@ export function GameScreen({
                 onPick={(id) => run({ type: 'choosePlace', slot: me, place: id })}
               />
             )}
+            <p className="map-keys">WASD·방향키로 고르고 Enter로 이동 · Q/E 지도 바꾸기</p>
           </Win>
         ) : (
           <Win title="scene.view" className="view">
