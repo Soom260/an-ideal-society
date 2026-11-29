@@ -3,6 +3,7 @@ import { findPlace, findRecord, PLACES, recordsAt, REGIONS, type Region } from '
 import { PART_NAMES, type Message, type PlayerState, type Slot, type TeamState } from '../game/types';
 import { radioNoise } from './radio';
 import { dayLabel } from './Screens';
+import { play } from './sound';
 
 /**
  * 기록 열람: 지금까지 모은 정보를 파일처럼 정리해 보여준다.
@@ -223,7 +224,10 @@ export function ArchiveView({
       e.preventDefault();
       const i = open.findIndex((x) => x.id === cur);
       const next = open[Math.min(open.length - 1, Math.max(0, i + step))];
-      if (next) setCur(next.id);
+      if (next && next.id !== cur) {
+        setCur(next.id);
+        play('page');
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -240,7 +244,10 @@ export function ArchiveView({
           key={e.id}
           className={`idx-item d${e.depth} ${e.id === cur ? 'on' : ''} ${e.locked ? 'locked' : ''}`}
           disabled={e.locked}
-          onClick={() => setCur(e.id)}
+          onClick={() => {
+            setCur(e.id);
+            play('page');
+          }}
         >
           <span className="idx-label">
             {e.locked && '× '}

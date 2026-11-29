@@ -5,6 +5,15 @@ import { LocalTransport } from './net/localTransport';
 import type { Transport } from './net/transport';
 import { CharacterEditor } from './ui/CharacterEditor';
 import { GameScreen } from './ui/GameScreen';
+import { SoundToggle } from './ui/SoundToggle';
+import { play, unlockAudio } from './ui/sound';
+
+unlockAudio();
+// 누를 수 있는 버튼은 모두 작은 딸깍 소리
+window.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement | null)?.closest?.('button');
+  if (b && !(b as HTMLButtonElement).disabled) play('click');
+});
 
 interface Session {
   code: string;
@@ -107,6 +116,15 @@ function TeamView({ transport, session, onLogout }: { transport: Transport; sess
 }
 
 export default function App() {
+  return (
+    <>
+      <Main />
+      <SoundToggle />
+    </>
+  );
+}
+
+function Main() {
   const [session, setSession] = useState<Session | null>(loadSession);
 
   if (!session) {

@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { PART_NAMES, type Character, type PlayerState, type Slot, type TeamState } from '../game/types';
 import { EXP, GRADE_EXP, img, MAX_GRADE, PLACES } from '../game/content';
 import { Sprite } from './Sprite';
+import { play, type Sfx } from './sound';
 
 /** 파트별 시각 (화면 연출용) */
 export const PART_CLOCK = ['08:00', '12:00', '18:00'] as const;
@@ -41,16 +42,22 @@ export interface TransitionInfo {
   lines: string[];
   /** 큰 글씨 위의 작은 머리말 */
   tag: string;
+  /** 큰 글씨가 뜰 때 나는 소리 */
+  sfx: Sfx;
 }
 
 /** 접속·파트 넘김·하루 넘김 전환 화면. 누르거나 아무 키나 누르면 넘어간다 */
 export function Transition({ info, onDone }: { info: TransitionInfo; onDone: () => void }) {
   useEffect(() => {
+    // 줄마다 타자 소리, 마지막에 큰 글씨 소리
+    const ticks = info.lines.map((_, i) => window.setTimeout(() => play('type'), i * 260));
+    ticks.push(window.setTimeout(() => play(info.sfx), info.lines.length * 260));
     const t = window.setTimeout(onDone, 2600);
     const key = () => onDone();
     window.addEventListener('keydown', key);
     return () => {
       window.clearTimeout(t);
+      ticks.forEach((x) => window.clearTimeout(x));
       window.removeEventListener('keydown', key);
     };
   }, [info.key, onDone]);

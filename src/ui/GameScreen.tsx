@@ -8,6 +8,7 @@ import { NodeMap, SectionMap, type Marker } from './NodeMap';
 import { Sprite } from './Sprite';
 import { isReceiving, radioNoise, CHANNEL, SceneStatic } from './radio';
 import { Win } from './Win';
+import { play } from './sound';
 import { ArchiveMini, ArchiveView } from './Archive';
 import { dayLabel, GrowthPanel, HomeView, NIGHT_CLOCK, PART_CLOCK, RoomView, Transition, type TransitionInfo } from './Screens';
 
@@ -77,6 +78,7 @@ export function GameScreen({
   const [transition, setTransition] = useState<TransitionInfo | null>(() => ({
     key: Date.now(),
     tag: 'IAS TERMINAL v2.130',
+    sfx: 'boot',
     big: '이상사회',
     lines: [
       `신원 확인 ........ ${mine.character.name}`,
@@ -97,6 +99,7 @@ export function GameScreen({
       setTransition({
         key,
         tag: 'SYSTEM // DAY CHANGE',
+        sfx: 'day',
         big: dayLabel(state.day),
         lines: [`${dayLabel(p.day)} 기록 저장 완료`, '소등 해제', `${PART_CLOCK[0]} 기상`],
       });
@@ -104,6 +107,7 @@ export function GameScreen({
       setTransition({
         key,
         tag: 'SYSTEM // CURFEW',
+        sfx: 'part',
         big: `${NIGHT_CLOCK} 개인실`,
         lines: ['저녁 일정 종료', '개인실로 복귀합니다', '소등 전까지 무전 가능'],
       });
@@ -111,6 +115,7 @@ export function GameScreen({
       setTransition({
         key,
         tag: 'SYSTEM // SCHEDULE',
+        sfx: 'part',
         big: `${PART_CLOCK[state.part]} ${PART_NAMES[state.part]}`,
         lines: [`${PART_NAMES[p.part]} 일정 종료`, '홈 단말로 복귀합니다'],
       });
@@ -122,7 +127,30 @@ export function GameScreen({
   const receiving = isReceiving(state, me);
   const canProgress = !!partner && partnerOnline;
   const place = findPlace(mine.place);
-  const run = (a: Action) => setError(dispatch(a) ?? '');
+  const run = (a: Action) => {
+    const err = dispatch(a);
+    setError(err ?? '');
+    if (err) return play('denied');
+    if (a.type === 'sleep') play(a.asleep ? 'sleep' : 'wake');
+    else if (a.type === 'choosePlace' || a.type === 'endPart' || a.type === 'doActivity') play('confirm');
+  };
+
+  // 받은 말·무전, 등급 상승, 정보 발견 소리
+  const msgCount = useRef(state.messages.length);
+  useEffect(() => {
+    const fresh = state.messages.slice(msgCount.current);
+    msgCount.current = state.messages.length;
+    const theirs = fresh.filter((m) => m.from !== me);
+    if (theirs.some((m) => m.kind === 'radio')) play('radioRx');
+    else if (theirs.length) play('talk');
+  }, [state.messages, me]);
+  const growth = useRef({ grade: mine.grade ?? 1, records: mine.records.length });
+  useEffect(() => {
+    const g = growth.current;
+    growth.current = { grade: mine.grade ?? 1, records: mine.records.length };
+    if ((mine.grade ?? 1) > g.grade) window.setTimeout(() => play('levelUp'), 250);
+    else if (mine.records.length > g.records) window.setTimeout(() => play('record'), 250);
+  }, [mine.grade, mine.records.length]);
   const isHome = state.phase === 'choose' && view === 'home';
   // 같은 공간이면 대화만, 떨어져 있으면 무전만. 홈에서는 둘 다 닫는다
   const canTalk = together && !isHome;
@@ -414,7 +442,10 @@ export function GameScreen({
               <button
                 className={`dock-btn radio ${comm === 'radio' ? 'on' : ''} ${unread.radio && comm !== 'radio' ? 'unread' : ''}`}
                 disabled={!canRadio}
-                onClick={() => setComm(comm === 'radio' ? null : 'radio')}
+                onClick={() => {
+                  play(comm === 'radio' ? 'radioOff' : 'radioOn');
+                  setComm(comm === 'radio' ? null : 'radio');
+                }}
                 title={together ? '같은 공간에서는 직접 말한다' : undefined}
               >
                 ≋ 무전 {unread.radio && comm !== 'radio' && <span className="badge">수신</span>}
@@ -438,9 +469,11 @@ export function GameScreen({
                   state={state}
                   me={me}
                   kind={comm}
-                  onSend={(kind, text, expression) =>
-                    dispatch({ type: 'say', slot: me, kind, text, expression, id: crypto.randomUUID(), at: Date.now() })
-                  }
+                  onSend={(kind, text, expression) => {
+                    const err = dispatch({ type: 'say', slot: me, kind, text, expression, id: crypto.randomUUID(), at: Date.now() });
+                    play(err ? 'denied' : kind === 'radio' ? 'radioSend' : 'talk');
+                    return err;
+                  }}
                 />
               </Win>
             )}

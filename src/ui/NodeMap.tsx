@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { play } from './sound';
 import { AREA_MAPS, canEnter, findPlace, MAP_H, MAP_W, PLACES, type Area, type Place } from '../game/content';
 
 export interface Marker {
@@ -67,7 +68,10 @@ function useMapCursor(
       if (dir) {
         e.preventDefault();
         const next = move(from, dir);
-        if (next) setCursor(next.id);
+        if (next && next.id !== cursor) {
+          setCursor(next.id);
+          play('move');
+        } else if (!next) play('denied');
       } else if (e.key === 'Enter' && from && !disabled && from.id !== current) {
         e.preventDefault();
         onPick(from.id);
