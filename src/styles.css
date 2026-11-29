@@ -797,6 +797,23 @@ h1 {
     animation: none;
   }
 }
+.expr-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  padding: 0 8px 6px;
+  font-size: 12px;
+}
+.expr-tag {
+  padding: 0 6px;
+  border-width: 1px;
+  font-size: 12px;
+}
+.expr-tag.on {
+  background: var(--x2);
+  border-color: var(--n1);
+}
 .composer {
   display: flex;
   gap: 6px;

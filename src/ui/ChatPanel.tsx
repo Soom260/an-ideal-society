@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { talkKind } from '../game/rules';
 import { PART_NAMES, type Message, type Slot, type TeamState } from '../game/types';
 import { isReceiving, radioNoise, Waveform } from './radio';
+import { EXPRESSION_MARK, parseExpression } from '../game/expression';
 
 export function ChatPanel({
   state,
@@ -15,7 +16,8 @@ export function ChatPanel({
   const kind = talkKind(state);
   const mine = state.players[me]!;
   const [text, setText] = useState('');
-  const [expression, setExpression] = useState(mine.character.expressions[0]?.name ?? '');
+  const names = mine.character.expressions.map((x) => x.name);
+  const [expression, setExpression] = useState(names[0] ?? '');
   const [error, setError] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -67,11 +69,46 @@ export function ChatPanel({
           );
         })}
       </div>
+      {kind === 'talk' && names.length > 0 && (
+        <div className="expr-tags">
+          <span className="muted">표정</span>
+          {names.map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={n === expression ? 'expr-tag on' : 'expr-tag'}
+              onClick={() => {
+                setText((t) => `${parseExpression(t, names).text}${t.trim() ? ' ' : ''}${EXPRESSION_MARK}${n}`);
+                inputRef.current?.focus();
+              }}
+            >
+              {EXPRESSION_MARK}
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
       <form
         className="composer"
         onSubmit={(e) => {
           e.preventDefault();
-          const err = onSend(kind, text, kind === 'talk' && expression ? expression : undefined);
+          let body = text;
+          let expr = expression;
+          if (kind === 'talk') {
+            // 대사 끝 "#표정명"으로 표정 바꾸기. 고른 표정은 다음 대사에도 이어진다
+            const parsed = parseExpression(text, names);
+            body = parsed.text;
+            if (parsed.expression) {
+              expr = parsed.expression;
+              setExpression(expr);
+              if (!body.trim()) {
+                setText('');
+                setError('');
+                return;
+              }
+            }
+          }
+          const err = onSend(kind, body, kind === 'talk' && expr ? expr : undefined);
           setError(err ?? '');
           if (!err) setText('');
         }}
@@ -87,7 +124,7 @@ export function ChatPanel({
           ref={inputRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={kind === 'talk' ? '대사 입력' : '무전 보내기'}
+          placeholder={kind === 'talk' ? (names.length ? `대사 입력 (끝에 ${EXPRESSION_MARK}표정명)` : '대사 입력') : '무전 보내기'}
         />
         {kind === 'radio' ? (
           <button className="ptt" type="submit">
