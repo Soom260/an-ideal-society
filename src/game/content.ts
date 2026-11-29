@@ -1,6 +1,6 @@
 /**
  * 장소·활동·이벤트 데이터.
- * 문구는 전부 시스템 테스트용 임시 문구다. 실제 내용은 스토리 설계가 정해지면 이 파일만 바꾸면 된다.
+ * 장소 이름·배치와 문구는 전부 시스템 테스트용 임시다. 실제 내용은 스토리 설계가 정해지면 이 파일만 바꾸면 된다.
  */
 
 export interface Activity {
@@ -18,12 +18,12 @@ export interface Place {
   id: string;
   name: string;
   area: Area;
-  /** 간이 지도 위 위치 (0~100, 가로·세로 비율) */
+  /** 간이 지도 위 위치. 지도 그림과 같은 384×216 좌표 */
   x: number;
   y: number;
   /** 간이 지도에서 점선으로 이어진 장소 */
   links?: string[];
-  /** 장소에 들어가면 보이는 그림. 없으면 빈 틀이 나온다. 경로 규칙: /assets/places/<id>.png */
+  /** 장소에 들어가면 보이는 그림(384×216). 없으면 빈 틀이 나온다. 파일: public/assets/places/<id>.png */
   image?: string;
   activities: Activity[];
 }
@@ -38,74 +38,219 @@ export interface GameEvent {
   record?: { id: string; title: string; body: string };
 }
 
+/** 장소 그림 경로. 배포 위치와 상관없이 쓰려고 BASE_URL을 붙인다 */
+const img = (id: string) => `${import.meta.env.BASE_URL}assets/places/${id}.png`;
+
 export const AREAS: Area[] = ['본청', '외부'];
+
+/** 지도 크기와 바탕 그림 */
+export const MAP_W = 384;
+export const MAP_H = 216;
+export const AREA_MAPS: Record<Area, { title: string; image?: string }> = {
+  본청: { title: '본청 · 층별 안내' },
+  외부: { title: '관악 군도 · 작전 해도', image: `${import.meta.env.BASE_URL}assets/maps/gwanak.png` },
+};
 
 export const PLACES: Place[] = [
   {
     id: 'archive',
     name: '서고',
     area: '본청',
-    x: 30,
-    y: 35,
-    links: ['training'],
+    x: 58,
+    y: 43,
+    links: ['ops'],
+    image: img('archive'),
     activities: [
       { id: 'archive-sort', label: '기록 정리하기', script: ['(임시) 선반의 기록을 순서대로 정리했다.'] },
-      {
-        id: 'archive-search',
-        label: '오래된 기록 뒤지기',
-        script: ['(임시) 먼지 쌓인 상자를 하나씩 열어 본다.'],
-        event: 'unknown-record',
-      },
+      { id: 'archive-search', label: '오래된 기록 뒤지기', script: ['(임시) 먼지 쌓인 상자를 하나씩 열어 본다.'], event: 'unknown-record' }
+    ],
+  },
+  {
+    id: 'ops',
+    name: '작전실',
+    area: '본청',
+    x: 154,
+    y: 43,
+    links: ['exec', 'comm'],
+    image: img('ops'),
+    activities: [
+      { id: 'ops-brief', label: '작전 지도 보기', script: ['(임시) 벽에 붙은 지도를 훑어보았다.'] }
+    ],
+  },
+  {
+    id: 'exec',
+    name: '집무실',
+    area: '본청',
+    x: 250,
+    y: 43,
+    image: img('exec'),
+    activities: [
+      { id: 'exec-wait', label: '문 앞에서 기다리기', script: ['(임시) 닫힌 문 너머로 낮은 목소리가 들렸다.'] }
+    ],
+  },
+  {
+    id: 'comm',
+    name: '통신실',
+    area: '본청',
+    x: 326,
+    y: 43,
+    image: img('comm'),
+    activities: [
+      { id: 'comm-listen', label: '교신 듣기', script: ['(임시) 잡음 사이로 끊긴 목소리가 지나갔다.'] }
     ],
   },
   {
     id: 'training',
     name: '훈련실',
     area: '본청',
-    x: 70,
-    y: 65,
+    x: 58,
+    y: 108,
+    links: ['dorm'],
+    image: img('training'),
     activities: [
       { id: 'training-shoot', label: '사격 훈련', script: ['(임시) 표적을 향해 몇 발 쏘았다.'] },
-      { id: 'training-body', label: '체력 단련', script: ['(임시) 숨이 찰 때까지 달렸다.'] },
+      { id: 'training-body', label: '체력 단련', script: ['(임시) 숨이 찰 때까지 달렸다.'] }
     ],
   },
   {
-    id: 'patrol-north',
-    name: '북쪽 순찰로',
-    area: '외부',
-    x: 50,
-    y: 18,
-    links: ['patrol-east', 'patrol-west'],
+    id: 'dorm',
+    name: '숙소',
+    area: '본청',
+    x: 154,
+    y: 108,
+    links: ['mess', 'medical'],
+    image: img('dorm'),
     activities: [
-      { id: 'patrol-walk', label: '순찰 돌기', script: ['(임시) 정해진 경로를 따라 걸었다.'] },
-      { id: 'patrol-look', label: '주변 살피기', script: ['(임시) 무너진 담장 너머를 살폈다.'] },
+      { id: 'dorm-rest', label: '쉬기', script: ['(임시) 침대에 누워 천장을 보았다.'] }
     ],
   },
   {
-    id: 'patrol-east',
-    name: '동쪽 순찰로',
-    area: '외부',
-    x: 80,
-    y: 50,
-    links: ['patrol-south'],
-    activities: [{ id: 'patrol-east-walk', label: '순찰 돌기', script: ['(임시) 동쪽 경계를 따라 걸었다.'] }],
+    id: 'mess',
+    name: '식당',
+    area: '본청',
+    x: 250,
+    y: 108,
+    image: img('mess'),
+    activities: [
+      { id: 'mess-eat', label: '배식 받기', script: ['(임시) 오늘도 같은 메뉴였다.'] }
+    ],
   },
   {
-    id: 'patrol-south',
-    name: '남쪽 순찰로',
-    area: '외부',
-    x: 50,
-    y: 82,
-    links: ['patrol-west'],
-    activities: [{ id: 'patrol-south-walk', label: '순찰 돌기', script: ['(임시) 남쪽 물가를 따라 걸었다.'] }],
+    id: 'medical',
+    name: '의무실',
+    area: '본청',
+    x: 326,
+    y: 108,
+    image: img('medical'),
+    activities: [
+      { id: 'medical-check', label: '검진 받기', script: ['(임시) 차가운 청진기가 등에 닿았다.'] }
+    ],
   },
   {
-    id: 'patrol-west',
-    name: '서쪽 순찰로',
+    id: 'lobby',
+    name: '로비',
+    area: '본청',
+    x: 115,
+    y: 173,
+    links: ['training', 'dorm', 'store'],
+    image: img('lobby'),
+    activities: [
+      { id: 'lobby-look', label: '둘러보기', script: ['(임시) 오가는 사람들을 잠시 지켜보았다.'] }
+    ],
+  },
+  {
+    id: 'store',
+    name: '비축고',
+    area: '본청',
+    x: 211,
+    y: 173,
+    links: ['engine'],
+    image: img('store'),
+    activities: [
+      { id: 'store-count', label: '재고 세기', script: ['(임시) 상자 수를 장부와 맞춰 보았다.'] }
+    ],
+  },
+  {
+    id: 'engine',
+    name: '기관실',
+    area: '본청',
+    x: 307,
+    y: 173,
+    image: img('engine'),
+    activities: [
+      { id: 'engine-check', label: '설비 점검', script: ['(임시) 낡은 계기판의 바늘이 떨렸다.'] }
+    ],
+  },
+  {
+    id: 'gwanak-dock',
+    name: '선착장',
     area: '외부',
-    x: 20,
-    y: 50,
-    activities: [{ id: 'patrol-west-walk', label: '순찰 돌기', script: ['(임시) 서쪽 비탈을 따라 걸었다.'] }],
+    x: 193,
+    y: 181,
+    links: ['roof',  'tents',  'flat'],
+    image: img('gwanak-dock'),
+    activities: [{ id: 'gwanak-dock-look', label: '배 살피기', script: ['(임시) 묶여 있는 배들이 물결에 흔들렸다.'] }],
+  },
+  {
+    id: 'roof',
+    name: '잠긴 옥상',
+    area: '외부',
+    x: 110,
+    y: 156,
+    links: ['apt',  'tents'],
+    activities: [{ id: 'roof-look', label: '문 두드려 보기', script: ['(임시) 잠긴 문 너머는 조용했다.'] }],
+  },
+  {
+    id: 'apt',
+    name: '무너진 아파트',
+    area: '외부',
+    x: 71,
+    y: 101,
+    links: ['peak'],
+    activities: [{ id: 'apt-look', label: '잔해 뒤지기', script: ['(임시) 무너진 벽 사이로 바람이 지나갔다.'] }],
+  },
+  {
+    id: 'tents',
+    name: '정착민 천막',
+    area: '외부',
+    x: 211,
+    y: 105,
+    links: ['peak',  'cistern'],
+    activities: [{ id: 'tents-look', label: '정착민과 이야기하기', script: ['(임시) 낯선 얼굴들이 경계하는 눈으로 보았다.'] }],
+  },
+  {
+    id: 'cistern',
+    name: '빗물 저장고',
+    area: '외부',
+    x: 282,
+    y: 136,
+    links: ['tower',  'flat'],
+    activities: [{ id: 'cistern-look', label: '물 상태 보기', script: ['(임시) 고인 물 위로 먼지가 떠 있었다.'] }],
+  },
+  {
+    id: 'peak',
+    name: '관악 바위',
+    area: '외부',
+    x: 181,
+    y: 49,
+    links: ['tower'],
+    activities: [{ id: 'peak-look', label: '멀리 내다보기', script: ['(임시) 바위 위에서 물에 잠긴 도시가 보였다.'] }],
+  },
+  {
+    id: 'tower',
+    name: '옛 전파탑',
+    area: '외부',
+    x: 291,
+    y: 68,
+    activities: [{ id: 'tower-look', label: '탑 올려다보기', script: ['(임시) 녹슨 철골이 삐걱거렸다.'] }],
+  },
+  {
+    id: 'flat',
+    name: '갯벌',
+    area: '외부',
+    x: 313,
+    y: 173,
+    activities: [{ id: 'flat-look', label: '갯벌 걷기', script: ['(임시) 발이 진흙에 깊이 빠졌다.'] }],
   },
 ];
 

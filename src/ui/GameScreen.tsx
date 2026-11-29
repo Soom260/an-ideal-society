@@ -6,34 +6,14 @@ import { CharacterEditor } from './CharacterEditor';
 import { ChatPanel } from './ChatPanel';
 import { NodeMap, type Marker } from './NodeMap';
 import { Sprite } from './Sprite';
+import { Win } from './Win';
 
-/** 화면 위쪽 대사 줄: 이번 파트의 마지막 대사와 그 표정 */
-function DialogueStrip({ state }: { state: TeamState }) {
-  const last = [...state.messages].reverse().find((m) => m.day === state.day && m.part === state.part);
-  if (!last) return null;
-  const speaker = state.players[last.from]?.character;
-  const standing =
-    last.kind === 'talk'
-      ? (speaker?.expressions.find((x) => x.name === last.expression) ?? speaker?.expressions[0])
-      : undefined;
+/** 초상: 올린 스탠딩(표정)이 있으면 그것, 없으면 SD 도트 */
+function Portrait({ character, expression }: { character: Character; expression?: string }) {
+  const standing = character.expressions.find((x) => x.name === expression) ?? character.expressions[0];
   return (
-    <div className={`strip ${last.kind}`}>
-      {standing ? (
-        <img className="portrait" src={standing.src} alt={`${speaker?.name} ${standing.name}`} />
-      ) : (
-        speaker && (
-          <span className="portrait sd">
-            <Sprite character={speaker} scale={3} />
-          </span>
-        )
-      )}
-      <div>
-        <span className="speaker">
-          {speaker?.name}
-          {last.kind === 'radio' && ' (무전)'}
-        </span>
-        <p>{last.text}</p>
-      </div>
+    <div className="portrait">
+      {standing ? <img src={standing.src} alt={`${character.name} ${standing.name}`} /> : <Sprite character={character} scale={2} />}
     </div>
   );
 }
@@ -54,12 +34,12 @@ function Scene({ state, me }: { state: TeamState; me: Slot }) {
       )}
       <div className="scene-people">
         {here.map((s) => (
-          <figure key={s}>
-            <Sprite character={state.players[s]!.character} scale={4} />
-            <figcaption>{state.players[s]!.character.name}</figcaption>
-          </figure>
+          <Sprite key={s} character={state.players[s]!.character} />
         ))}
       </div>
+      <span className="scene-label">
+        {place.area} · {place.name}
+      </span>
     </div>
   );
 }
@@ -112,32 +92,21 @@ export function GameScreen({
     return [{ place: pl.place, label: s === me ? '나' : pl.character.name, mine: s === me }];
   });
   const todayLog = mine.log.filter((l) => l.day === state.day && l.part === state.part);
+  const lastLine = [...state.messages].reverse().find((m) => m.day === state.day && m.part === state.part);
+  const speaker = lastLine ? state.players[lastLine.from]?.character : undefined;
+
+  const hint =
+    state.phase === 'choose'
+      ? mine.place
+        ? `${findPlace(mine.place)?.name}(으)로 가기로 했다. 파트너의 선택을 기다린다.`
+        : '이번 파트에 갈 곳을 지도에서 고른다.'
+      : together
+        ? `${partner?.character.name}도 여기 있다.`
+        : '혼자 있다.';
 
   return (
     <div className="game">
-      <header className="topbar">
-        <strong className="title">이상사회</strong>
-        <span className="clock">
-          {state.day}일차 · {PART_NAMES[state.part]}
-        </span>
-        <span className={partnerOnline ? 'presence on' : 'presence'}>
-          {partner ? `${partner.character.name} ${partnerOnline ? '접속 중' : '접속 안 함'}` : '파트너 기다리는 중'}
-        </span>
-        <span className="spacer" />
-        <button className="link" onClick={() => setShowRecords(!showRecords)}>
-          내 기록 ({mine.records.length})
-        </button>
-        <button className="link" onClick={() => setEditing(true)}>
-          캐릭터
-        </button>
-        <button className="link" onClick={onLogout}>
-          나가기
-        </button>
-      </header>
-
-      <DialogueStrip state={state} />
-
-      <main className="field">
+      <div className="col-main">
         {!canProgress && (
           <div className="banner">
             {partner
@@ -147,47 +116,44 @@ export function GameScreen({
         )}
 
         {state.phase === 'choose' ? (
-          <section className="card">
-            <div className="card-head">
-              {AREAS.map((a) => (
-                <button key={a} className={a === area ? 'tab on' : 'tab'} onClick={() => setArea(a)}>
-                  {a} 지도
-                </button>
-              ))}
-            </div>
+          <Win
+            title="map.view"
+            className="view"
+            extra={
+              <span className="tabs">
+                {AREAS.map((a) => (
+                  <button key={a} className={a === area ? 'tab on' : 'tab'} onClick={() => setArea(a)}>
+                    {a}
+                  </button>
+                ))}
+              </span>
+            }
+          >
             <NodeMap
               area={area}
-              selected={mine.place}
+              current={mine.place}
+              visited={mine.visited ?? []}
               markers={markers}
               disabled={!canProgress}
               onPick={(id) => run({ type: 'choosePlace', slot: me, place: id })}
             />
-            <p className="card-foot">
-              {mine.place
-                ? `${findPlace(mine.place)?.name}(으)로 가기로 했어요. 파트너의 선택을 기다리는 중이에요. 다른 곳을 눌러 바꿀 수 있어요.`
-                : '이번 파트에 갈 곳을 지도에서 골라 주세요.'}
-            </p>
-          </section>
+          </Win>
         ) : (
-          <section className="card">
-            <div className="card-head">
-              <strong>{place?.name}</strong>
-              <span className="muted">{together ? `${partner?.character.name}도 여기 있어요` : '혼자 있어요'}</span>
-            </div>
+          <Win title="scene.view" className="view">
             <Scene state={state} me={me} />
-            <div className="card-body">
-              <div className="buttons wrap">
-                {place?.activities.map((a) => (
-                  <button
-                    key={a.id}
-                    disabled={!!mine.activity || !canProgress}
-                    className={mine.activity === a.id ? 'done' : ''}
-                    onClick={() => run({ type: 'doActivity', slot: me, activity: a.id })}
-                  >
-                    {a.label}
-                  </button>
-                ))}
-              </div>
+          </Win>
+        )}
+
+        <Win title="대사.log" className="dialogue">
+          <div className="dialogue-row">
+            <Portrait character={speaker ?? mine.character} expression={lastLine?.expression} />
+            <div className="dialogue-text">
+              <span className="speaker">
+                {speaker ? speaker.name : mine.character.name}
+                {lastLine?.kind === 'radio' && ' (무전)'}
+              </span>
+              {lastLine ? <p className={lastLine.kind}>"{lastLine.text}"</p> : <p className="muted">{hint}</p>}
+              {lastLine && <p className="muted small">{hint}</p>}
               {todayLog.length > 0 && (
                 <ul className="log">
                   {todayLog.map((l, i) => (
@@ -197,23 +163,74 @@ export function GameScreen({
                   ))}
                 </ul>
               )}
-              <div className="buttons">
-                <button
-                  className="primary"
-                  disabled={mine.partDone || !canProgress}
-                  onClick={() => run({ type: 'endPart', slot: me })}
-                >
-                  {mine.partDone ? '파트너 기다리는 중' : state.part === 2 ? '하루 마치기' : '이번 파트 마치기'}
-                </button>
-              </div>
+              {state.phase === 'act' && (
+                <div className="choices">
+                  {place?.activities.map((a) => (
+                    <button
+                      key={a.id}
+                      className={mine.activity === a.id ? 'choice done' : 'choice'}
+                      disabled={!!mine.activity || !canProgress}
+                      onClick={() => run({ type: 'doActivity', slot: me, activity: a.id })}
+                    >
+                      {a.label}
+                    </button>
+                  ))}
+                  <span className="spacer" />
+                  <button
+                    className="primary"
+                    disabled={mine.partDone || !canProgress}
+                    onClick={() => run({ type: 'endPart', slot: me })}
+                  >
+                    {mine.partDone ? '파트너 기다리는 중' : state.part === 2 ? '하루 마치기' : '이번 파트 마치기'}
+                  </button>
+                </div>
+              )}
+              {error && <p className="error">{error}</p>}
             </div>
-          </section>
-        )}
-        {error && <p className="error">{error}</p>}
+          </div>
+        </Win>
+      </div>
+
+      <div className="col-side">
+        <Win title="IDENTITY.card" className="identity">
+          <div className="id-row">
+            <div className="id-sd">
+              <Sprite character={mine.character} scale={2} />
+            </div>
+            <dl>
+              <dt>이름</dt>
+              <dd>{mine.character.name}</dd>
+              <dt>파트너</dt>
+              <dd>
+                {partner ? (
+                  <span className={partnerOnline ? 'presence on' : 'presence'}>
+                    {partner.character.name} {partnerOnline ? '접속 중' : '접속 안 함'}
+                  </span>
+                ) : (
+                  '기다리는 중'
+                )}
+              </dd>
+              <dt>일자</dt>
+              <dd>
+                DAY {String(state.day).padStart(2, '0')} · {PART_NAMES[state.part]}
+              </dd>
+            </dl>
+          </div>
+          <div className="id-links">
+            <button className="link" onClick={() => setShowRecords(!showRecords)}>
+              내 기록 ({mine.records.length})
+            </button>
+            <button className="link" onClick={() => setEditing(true)}>
+              캐릭터
+            </button>
+            <button className="link" onClick={onLogout}>
+              나가기
+            </button>
+          </div>
+        </Win>
 
         {showRecords && (
-          <section className="panel records">
-            <h3>내 기록</h3>
+          <Win title="records.txt" className="records">
             <p className="hint">여기 있는 기록은 나만 볼 수 있어요.</p>
             {mine.records.length === 0 && <p className="muted">아직 찾은 기록이 없어요.</p>}
             {mine.records.map((id) => {
@@ -225,23 +242,23 @@ export function GameScreen({
                 </article>
               );
             })}
-          </section>
+          </Win>
         )}
-      </main>
 
-      {partner ? (
-        <ChatPanel
-          state={state}
-          me={me}
-          onSend={(kind, text, expression) =>
-            dispatch({ type: 'say', slot: me, kind, text, expression, id: crypto.randomUUID(), at: Date.now() })
-          }
-        />
-      ) : (
-        <aside className="chat empty">
-          <p className="muted">파트너가 들어오면 대화할 수 있어요.</p>
-        </aside>
-      )}
+        <Win title={together ? `대화 - ${place?.name}` : '무전기'} className={`chat-win ${together ? 'talk' : 'radio'}`}>
+          {partner ? (
+            <ChatPanel
+              state={state}
+              me={me}
+              onSend={(kind, text, expression) =>
+                dispatch({ type: 'say', slot: me, kind, text, expression, id: crypto.randomUUID(), at: Date.now() })
+              }
+            />
+          ) : (
+            <p className="muted pad">파트너가 들어오면 대화할 수 있어요.</p>
+          )}
+        </Win>
+      </div>
     </div>
   );
 }

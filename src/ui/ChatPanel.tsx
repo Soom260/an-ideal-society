@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { findPlace } from '../game/content';
 import { talkKind } from '../game/rules';
 import { PART_NAMES, type Message, type Slot, type TeamState } from '../game/types';
 
@@ -32,15 +31,10 @@ export function ChatPanel({
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [state.messages.length]);
 
-  const title = kind === 'talk' ? `대화 · ${findPlace(mine.place)?.name ?? ''}` : '무전기';
   let lastStamp = '';
 
   return (
-    <aside className={`chat ${kind}`}>
-      <header>
-        <strong>{title}</strong>
-        <span className="muted">{kind === 'talk' ? '같은 공간' : '떨어져 있음'}</span>
-      </header>
+    <div className={`chat ${kind}`}>
       <div className="messages" ref={listRef}>
         {state.messages.map((m: Message) => {
           const stamp = `${m.day}일차 ${PART_NAMES[m.part]}`;
@@ -86,6 +80,6 @@ export function ChatPanel({
         </button>
       </form>
       {error && <p className="error">{error}</p>}
-    </aside>
+    </div>
   );
 }

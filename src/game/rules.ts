@@ -72,8 +72,14 @@ export function apply(state: TeamState, action: Action): TeamState {
       if (state.phase !== 'choose') throw new GameError('지금은 장소를 고를 수 없습니다.');
       if (!findPlace(action.place)) throw new GameError('없는 장소입니다.');
       let next = withPlayer(state, { ...need(state, action.slot), place: action.place });
-      // 둘 다 고르면 활동 단계로
-      if (next.players.A?.place && next.players.B?.place) next = { ...next, phase: 'act' };
+      // 둘 다 고르면 활동 단계로. 도착한 곳은 가 본 곳이 된다
+      const a = next.players.A;
+      const b = next.players.B;
+      if (a?.place && b?.place) {
+        const arrive = (p: PlayerState): PlayerState =>
+          p.visited?.includes(p.place!) ? p : { ...p, visited: [...(p.visited ?? []), p.place!] };
+        next = { ...next, phase: 'act', players: { A: arrive(a), B: arrive(b) } };
+      }
       return next;
     }
 

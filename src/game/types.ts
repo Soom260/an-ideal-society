@@ -51,6 +51,8 @@ export interface PlayerState {
   log: LogLine[];
   /** 찾은 기록 id. 본인만 볼 수 있다 */
   records: string[];
+  /** 가 본 장소 id. 지도에서 속을 채워 보여준다 */
+  visited?: string[];
 }
 
 export interface Message {

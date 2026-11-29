@@ -41,6 +41,8 @@ describe('하루 3분할 동기 진행', () => {
     expect(s.phase).toBe('choose');
     s = apply(s, { type: 'choosePlace', slot: 'B', place: 'training' });
     expect(s.phase).toBe('act');
+    expect(s.players.A?.visited).toEqual(['archive']);
+    expect(s.players.B?.visited).toEqual(['training']);
   });
 
   it('둘 다 마쳐야 다음 파트, 저녁 다음은 다음 날 오전', () => {

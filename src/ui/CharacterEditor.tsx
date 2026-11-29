@@ -46,7 +46,7 @@ export function CharacterEditor({
   async function uploadSd(file?: File) {
     if (!file) return;
     try {
-      setC({ ...c, sdUpload: await loadImage(file, 64, true) });
+      setC({ ...c, sdUpload: await loadImage(file, 80, true) });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -84,7 +84,7 @@ export function CharacterEditor({
         <p className="hint">장소 화면과 대사 줄에 떠요. 기본 파츠로 꾸미거나 직접 올릴 수 있어요.</p>
         <div className="sd-row">
           <div className="sd-preview">
-            <Sprite character={c} scale={6} />
+            <Sprite character={c} scale={3} />
           </div>
           <div className="sd-parts">
             {c.sdUpload ? (
