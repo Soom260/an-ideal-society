@@ -1,4 +1,4 @@
-import { EVENTS, findActivity, findPlace } from './content';
+import { canEnter, EVENTS, findActivity, findPlace } from './content';
 import type { Action, LogLine, Part, PlayerState, Slot, TeamState } from './types';
 
 export class GameError extends Error {}
@@ -60,6 +60,8 @@ export function apply(state: TeamState, action: Action): TeamState {
         partDone: false,
         log: [],
         records: [],
+        visited: [],
+        grade: 1,
       };
       return withPlayer(state, player);
     }
@@ -70,7 +72,9 @@ export function apply(state: TeamState, action: Action): TeamState {
 
     case 'choosePlace': {
       if (state.phase !== 'choose') throw new GameError('지금은 장소를 고를 수 없습니다.');
-      if (!findPlace(action.place)) throw new GameError('없는 장소입니다.');
+      const target = findPlace(action.place);
+      if (!target) throw new GameError('없는 장소입니다.');
+      if (!canEnter(target, need(state, action.slot).grade ?? 1)) throw new GameError('열람 권한이 없는 층입니다.');
       let next = withPlayer(state, { ...need(state, action.slot), place: action.place });
       // 둘 다 고르면 활동 단계로. 도착한 곳은 가 본 곳이 된다
       const a = next.players.A;

@@ -53,6 +53,8 @@ export interface PlayerState {
   records: string[];
   /** 가 본 장소 id. 지도에서 속을 채워 보여준다 */
   visited?: string[];
+  /** 층 열람 권한 등급. 처음은 1 */
+  grade?: number;
 }
 
 export interface Message {

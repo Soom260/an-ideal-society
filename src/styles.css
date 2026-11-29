@@ -425,6 +425,77 @@ h1 {
   color: var(--radio);
 }
 
+/* 본청 단면도 */
+.node-map.section {
+  container-type: inline-size;
+}
+.hatch-px {
+  fill: var(--u1);
+}
+.floor-current {
+  fill: var(--u0);
+}
+.map-svg .ring {
+  fill: none;
+  stroke: var(--n4);
+  stroke-width: 1;
+}
+.map-svg .ring.locked {
+  stroke: var(--n0);
+}
+.map-svg .ring-dot {
+  fill: var(--n4);
+}
+.section-title,
+.title-block {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  font-size: calc(100cqw * 14 / 768);
+  line-height: 1.25;
+  color: var(--n4);
+  pointer-events: none;
+}
+.section-title {
+  left: calc(100cqw * 20 / 768);
+  top: calc(100cqw * 10 / 768);
+}
+.title-block {
+  line-height: 1;
+  white-space: nowrap;
+}
+.dim {
+  color: var(--u3);
+}
+.floor {
+  position: absolute;
+  background: none;
+  border: none;
+  padding: 0;
+}
+.floor:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.floor-label {
+  position: absolute;
+  white-space: nowrap;
+  font-size: calc(100cqw * 15 / 768);
+  line-height: 1;
+  color: var(--n3);
+}
+.floor.on .floor-label {
+  color: var(--n4);
+}
+.floor.locked .floor-label,
+.lock-tag {
+  color: var(--u2);
+}
+.floor:hover:not(:disabled) .floor-label {
+  color: var(--n4);
+  text-decoration: underline;
+}
+
 /* 장면 */
 .scene {
   position: relative;
@@ -600,7 +671,45 @@ h1 {
   min-height: 320px;
 }
 .chat-win.radio .win-title {
-  background: linear-gradient(90deg, var(--x1), var(--x0));
+  background: #5a3a3a;
+}
+.rx {
+  color: #e3a7a4;
+  font-size: 12px;
+}
+.wave-box {
+  margin: 8px 8px 0;
+  border: 2px solid var(--line);
+  background: var(--v0);
+  padding: 4px;
+}
+.waveform {
+  display: block;
+  width: 100%;
+  height: 44px;
+  image-rendering: pixelated;
+}
+.ptt {
+  background: #5a3a3a;
+  border-color: var(--r1);
+  color: var(--n4);
+  white-space: nowrap;
+}
+.ptt .key {
+  font-size: 11px;
+  color: var(--n3);
+}
+.scene-static {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+  opacity: 0.55;
+}
+.speaker.receiving {
+  color: var(--r1);
 }
 .chat {
   flex: 1;
@@ -653,9 +762,12 @@ h1 {
   color: var(--n4);
 }
 .bubble.radio {
-  border: 2px dashed var(--radio);
-  color: var(--radio);
-  background: var(--x0);
+  background: var(--n3);
+  color: var(--v0);
+}
+.bubble-row.me .bubble.radio {
+  background: var(--x2);
+  color: var(--n4);
 }
 .radio-text {
   animation: jitter 2.4s steps(1) infinite;

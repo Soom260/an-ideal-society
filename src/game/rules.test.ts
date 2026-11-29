@@ -37,11 +37,11 @@ describe('파트너 연결', () => {
 
 describe('하루 3분할 동기 진행', () => {
   it('둘 다 장소를 골라야 활동 단계로 간다', () => {
-    let s = apply(team(), { type: 'choosePlace', slot: 'A', place: 'archive' });
+    let s = apply(team(), { type: 'choosePlace', slot: 'A', place: 'store' });
     expect(s.phase).toBe('choose');
     s = apply(s, { type: 'choosePlace', slot: 'B', place: 'training' });
     expect(s.phase).toBe('act');
-    expect(s.players.A?.visited).toEqual(['archive']);
+    expect(s.players.A?.visited).toEqual(['store']);
     expect(s.players.B?.visited).toEqual(['training']);
   });
 
@@ -50,8 +50,8 @@ describe('하루 3분할 동기 진행', () => {
     for (let i = 0; i < 3; i++) {
       s = run(
         s,
-        { type: 'choosePlace', slot: 'A', place: 'archive' },
-        { type: 'choosePlace', slot: 'B', place: 'archive' },
+        { type: 'choosePlace', slot: 'A', place: 'store' },
+        { type: 'choosePlace', slot: 'B', place: 'store' },
         { type: 'endPart', slot: 'A' },
       );
       expect(s.part).toBe(i);
@@ -63,13 +63,21 @@ describe('하루 3분할 동기 진행', () => {
   });
 });
 
+describe('권한 등급', () => {
+  it('등급이 모자라거나 특별 열람인 층은 못 고른다', () => {
+    expect(() => apply(team(), { type: 'choosePlace', slot: 'A', place: 'comm' })).toThrow(GameError);
+    expect(() => apply(team(), { type: 'choosePlace', slot: 'A', place: 'archive' })).toThrow(GameError);
+    expect(apply(team(), { type: 'choosePlace', slot: 'A', place: 'mess' }).players.A?.place).toBe('mess');
+  });
+});
+
 describe('대화와 무전기', () => {
   it('같은 공간이면 말 걸기, 떨어져 있으면 무전기만', () => {
-    const together = run(team(), { type: 'choosePlace', slot: 'A', place: 'archive' }, { type: 'choosePlace', slot: 'B', place: 'archive' });
+    const together = run(team(), { type: 'choosePlace', slot: 'A', place: 'store' }, { type: 'choosePlace', slot: 'B', place: 'store' });
     expect(apply(together, say('A', 'talk')).messages).toHaveLength(1);
     expect(() => apply(together, say('A', 'radio'))).toThrow(GameError);
 
-    const apart = run(team(), { type: 'choosePlace', slot: 'A', place: 'archive' }, { type: 'choosePlace', slot: 'B', place: 'training' });
+    const apart = run(team(), { type: 'choosePlace', slot: 'A', place: 'store' }, { type: 'choosePlace', slot: 'B', place: 'training' });
     expect(() => apply(apart, say('A', 'talk'))).toThrow(GameError);
     expect(apply(apart, say('A', 'radio', '아주 긴 무전도 글자 수 제한 없이'.repeat(50))).messages).toHaveLength(1);
   });
@@ -77,9 +85,9 @@ describe('대화와 무전기', () => {
   it('처음 말을 걸면 상대 기록에 "그때, __가 말을 건다."', () => {
     const s = run(
       team(),
-      { type: 'choosePlace', slot: 'A', place: 'archive' },
-      { type: 'choosePlace', slot: 'B', place: 'archive' },
-      { type: 'doActivity', slot: 'B', activity: 'archive-sort' },
+      { type: 'choosePlace', slot: 'A', place: 'store' },
+      { type: 'choosePlace', slot: 'B', place: 'store' },
+      { type: 'doActivity', slot: 'B', activity: 'store-count' },
       say('A', 'talk'),
       say('A', 'talk'),
     );
@@ -93,13 +101,13 @@ describe('이벤트와 정보 비대칭', () => {
   it('기록은 찾은 사람에게만 생기고 팀당 한 번', () => {
     let s = run(
       team(),
-      { type: 'choosePlace', slot: 'A', place: 'archive' },
-      { type: 'choosePlace', slot: 'B', place: 'archive' },
-      { type: 'doActivity', slot: 'A', activity: 'archive-search' },
+      { type: 'choosePlace', slot: 'A', place: 'store' },
+      { type: 'choosePlace', slot: 'B', place: 'store' },
+      { type: 'doActivity', slot: 'A', activity: 'store-search' },
     );
     expect(s.players.A!.records).toEqual(['record-001']);
     expect(s.players.B!.records).toEqual([]);
-    s = apply(s, { type: 'doActivity', slot: 'B', activity: 'archive-search' });
+    s = apply(s, { type: 'doActivity', slot: 'B', activity: 'store-search' });
     expect(s.players.B!.records).toEqual([]);
   });
 
@@ -107,7 +115,7 @@ describe('이벤트와 정보 비대칭', () => {
     const s = run(
       team(),
       { type: 'choosePlace', slot: 'A', place: 'training' },
-      { type: 'choosePlace', slot: 'B', place: 'archive' },
+      { type: 'choosePlace', slot: 'B', place: 'store' },
       { type: 'doActivity', slot: 'A', activity: 'training-shoot' },
     );
     expect(() => apply(s, { type: 'doActivity', slot: 'A', activity: 'training-body' })).toThrow(GameError);

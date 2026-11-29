@@ -4,8 +4,9 @@ import { other, samePlace } from '../game/rules';
 import { PART_NAMES, type Action, type Character, type Slot, type TeamState } from '../game/types';
 import { CharacterEditor } from './CharacterEditor';
 import { ChatPanel } from './ChatPanel';
-import { NodeMap, type Marker } from './NodeMap';
+import { NodeMap, SectionMap, type Marker } from './NodeMap';
 import { Sprite } from './Sprite';
+import { isReceiving, radioNoise, CHANNEL, SceneStatic } from './radio';
 import { Win } from './Win';
 
 /** 초상: 올린 스탠딩(표정)이 있으면 그것, 없으면 SD 도트 */
@@ -19,7 +20,7 @@ function Portrait({ character, expression }: { character: Character; expression?
 }
 
 /** 장소에 들어가면 보이는 장면: 장소 그림 + 거기 있는 사람의 SD */
-function Scene({ state, me }: { state: TeamState; me: Slot }) {
+function Scene({ state, me, receiving }: { state: TeamState; me: Slot; receiving: boolean }) {
   const place = findPlace(state.players[me]?.place);
   if (!place) return null;
   const here = (['A', 'B'] as Slot[]).filter((s) => state.players[s]?.place === place.id);
@@ -32,6 +33,7 @@ function Scene({ state, me }: { state: TeamState; me: Slot }) {
           <span>{place.name} 그림 자리</span>
         </div>
       )}
+      {receiving && <SceneStatic />}
       <div className="scene-people">
         {here.map((s) => (
           <Sprite key={s} character={state.players[s]!.character} />
@@ -65,6 +67,7 @@ export function GameScreen({
   const [error, setError] = useState('');
 
   const together = samePlace(state);
+  const receiving = isReceiving(state, me);
   const canProgress = !!partner && partnerOnline;
   const place = findPlace(mine.place);
   const run = (a: Action) => setError(dispatch(a) ?? '');
@@ -129,18 +132,29 @@ export function GameScreen({
               </span>
             }
           >
-            <NodeMap
-              area={area}
-              current={mine.place}
-              visited={mine.visited ?? []}
-              markers={markers}
-              disabled={!canProgress}
-              onPick={(id) => run({ type: 'choosePlace', slot: me, place: id })}
-            />
+            {area === '본청' ? (
+              <SectionMap
+                grade={mine.grade ?? 1}
+                current={mine.place}
+                visited={mine.visited ?? []}
+                markers={markers}
+                disabled={!canProgress}
+                onPick={(id) => run({ type: 'choosePlace', slot: me, place: id })}
+              />
+            ) : (
+              <NodeMap
+                area={area}
+                current={mine.place}
+                visited={mine.visited ?? []}
+                markers={markers}
+                disabled={!canProgress}
+                onPick={(id) => run({ type: 'choosePlace', slot: me, place: id })}
+              />
+            )}
           </Win>
         ) : (
           <Win title="scene.view" className="view">
-            <Scene state={state} me={me} />
+            <Scene state={state} me={me} receiving={receiving} />
           </Win>
         )}
 
@@ -148,11 +162,27 @@ export function GameScreen({
           <div className="dialogue-row">
             <Portrait character={speaker ?? mine.character} expression={lastLine?.expression} />
             <div className="dialogue-text">
-              <span className="speaker">
-                {speaker ? speaker.name : mine.character.name}
-                {lastLine?.kind === 'radio' && ' (무전)'}
-              </span>
-              {lastLine ? <p className={lastLine.kind}>"{lastLine.text}"</p> : <p className="muted">{hint}</p>}
+              {receiving && lastLine ? (
+                <>
+                  <span className="speaker receiving">— 무전 수신 —</span>
+                  <p>{speaker?.name}의 무전이 들어왔다. 잡음이 섞여 있다.</p>
+                  <p className="radio">"{radioNoise(lastLine.text, lastLine.id)}"</p>
+                </>
+              ) : (
+                <>
+                  <span className="speaker">
+                    {speaker ? speaker.name : mine.character.name}
+                    {lastLine?.kind === 'radio' && ' (무전)'}
+                  </span>
+                  {lastLine ? (
+                    <p className={lastLine.kind}>
+                      "{lastLine.kind === 'radio' && lastLine.from !== me ? radioNoise(lastLine.text, lastLine.id) : lastLine.text}"
+                    </p>
+                  ) : (
+                    <p className="muted">{hint}</p>
+                  )}
+                </>
+              )}
               {lastLine && <p className="muted small">{hint}</p>}
               {todayLog.length > 0 && (
                 <ul className="log">
@@ -214,6 +244,8 @@ export function GameScreen({
               <dd>
                 DAY {String(state.day).padStart(2, '0')} · {PART_NAMES[state.part]}
               </dd>
+              <dt>권한</dt>
+              <dd>등급 {mine.grade ?? 1}</dd>
             </dl>
           </div>
           <div className="id-links">
@@ -245,7 +277,11 @@ export function GameScreen({
           </Win>
         )}
 
-        <Win title={together ? `대화 - ${place?.name}` : '무전기'} className={`chat-win ${together ? 'talk' : 'radio'}`}>
+        <Win
+          title={together ? `대화 - ${place?.name}` : `무전 — ${CHANNEL}`}
+          className={`chat-win ${together ? 'talk' : 'radio'}`}
+          extra={!together && receiving ? <span className="rx">● 수신 중</span> : undefined}
+        >
           {partner ? (
             <ChatPanel
               state={state}
