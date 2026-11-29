@@ -45,7 +45,7 @@ describe('하루 3분할 동기 진행', () => {
     expect(s.players.B?.visited).toEqual(['training']);
   });
 
-  it('둘 다 마쳐야 다음 파트, 저녁 다음은 다음 날 오전', () => {
+  it('둘 다 마쳐야 다음 파트, 저녁 다음은 밤, 둘 다 자야 다음 날 오전', () => {
     let s = team();
     for (let i = 0; i < 3; i++) {
       s = run(
@@ -57,7 +57,20 @@ describe('하루 3분할 동기 진행', () => {
       expect(s.part).toBe(i);
       s = apply(s, { type: 'endPart', slot: 'B' });
     }
+    expect(s.phase).toBe('night');
+    expect(s.day).toBe(1);
+    expect(() => apply(s, { type: 'choosePlace', slot: 'A', place: 'store' })).toThrow(GameError);
+    s = apply(s, { type: 'say', slot: 'A', kind: 'radio', text: '잘 자', id: 'n1', at: 1 });
+    expect(s.messages[s.messages.length - 1]?.night).toBe(true);
+    s = apply(s, { type: 'sleep', slot: 'A', asleep: true });
+    expect(s.phase).toBe('night');
+    s = apply(s, { type: 'sleep', slot: 'A', asleep: false });
+    s = apply(s, { type: 'sleep', slot: 'B', asleep: true });
+    expect(s.phase).toBe('night');
+    s = apply(s, { type: 'sleep', slot: 'A', asleep: true });
+    expect(s.phase).toBe('choose');
     expect(s.day).toBe(2);
+    expect(s.players.A?.asleep).toBe(false);
     expect(s.part).toBe(0);
     expect(s.players.A?.place).toBeNull();
   });

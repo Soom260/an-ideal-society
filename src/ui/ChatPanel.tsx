@@ -52,7 +52,7 @@ export function ChatPanel({
       )}
       <div className="messages" ref={listRef}>
         {state.messages.map((m: Message) => {
-          const stamp = `${m.day}일차 ${PART_NAMES[m.part]}`;
+          const stamp = `${m.day}일차 ${m.night ? '밤' : PART_NAMES[m.part]}`;
           const showStamp = stamp !== lastStamp;
           lastStamp = stamp;
           const who = state.players[m.from]?.character.name ?? m.from;

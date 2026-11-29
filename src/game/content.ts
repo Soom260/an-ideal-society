@@ -43,7 +43,7 @@ export interface GameEvent {
 }
 
 /** 장소 그림 경로. 배포 위치와 상관없이 쓰려고 BASE_URL을 붙인다 */
-const img = (id: string) => `${import.meta.env.BASE_URL}assets/places/${id}.png`;
+export const img = (id: string) => `${import.meta.env.BASE_URL}assets/places/${id}.png`;
 
 export const AREAS: Area[] = ['본청', '외부'];
 

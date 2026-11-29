@@ -37,7 +37,7 @@ function withPlayer(state: TeamState, p: PlayerState): TeamState {
 }
 
 function resetForPart(p: PlayerState): PlayerState {
-  return { ...p, place: null, activity: null, partDone: false };
+  return { ...p, place: null, activity: null, partDone: false, asleep: false };
 }
 
 /**
@@ -115,7 +115,17 @@ export function apply(state: TeamState, action: Action): TeamState {
         ...state,
         messages: [
           ...state.messages,
-          { id: action.id, from: action.slot, kind: action.kind, text, expression: action.expression, day: state.day, part: state.part, at: action.at },
+          {
+            id: action.id,
+            from: action.slot,
+            kind: action.kind,
+            text,
+            expression: action.expression,
+            day: state.day,
+            part: state.part,
+            ...(state.phase === 'night' ? { night: true } : {}),
+            at: action.at,
+          },
         ],
       };
       // 이번 파트에서 처음 말을 걸면, 활동 중인 상대에게 "그때, __가 말을 건다."
@@ -135,13 +145,31 @@ export function apply(state: TeamState, action: Action): TeamState {
       const a = next.players.A;
       const b = next.players.B;
       if (a?.partDone && b?.partDone) {
+        // 저녁이 끝나면 밤: 각자 개인실로 돌아간다
         const lastPart = state.part === 2;
         next = {
           ...next,
-          part: (lastPart ? 0 : state.part + 1) as Part,
-          day: lastPart ? state.day + 1 : state.day,
-          phase: 'choose',
+          part: (lastPart ? state.part : state.part + 1) as Part,
+          phase: lastPart ? 'night' : 'choose',
           players: { A: resetForPart(a), B: resetForPart(b) },
+        };
+      }
+      return next;
+    }
+
+    case 'sleep': {
+      if (state.phase !== 'night') throw new GameError('아직 잘 시간이 아닙니다.');
+      let next = withPlayer(state, { ...need(state, action.slot), asleep: action.asleep });
+      const a = next.players.A;
+      const b = next.players.B;
+      // 둘 다 잠들면 다음 날 오전
+      if (a?.asleep && b?.asleep) {
+        next = {
+          ...next,
+          day: state.day + 1,
+          part: 0,
+          phase: 'choose',
+          players: { A: { ...a, asleep: false }, B: { ...b, asleep: false } },
         };
       }
       return next;

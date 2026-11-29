@@ -79,7 +79,7 @@ function useMapCursor(
   return [cursor, setCursor] as const;
 }
 
-/** 조준경. 옮겨 갈 때 미끄러지듯 가고, 도착하면 줄었다가 늘어나며 자리 잡는다 */
+/** 조준경. 새 자리에 놓이면 살짝 커졌다가 원래 크기로 돌아온다 */
 function Reticle({ place, r, arm, inner }: { place: Place; r: number; arm: number; inner: number }) {
   const a = r * 0.354;
   const b = r * 0.937;

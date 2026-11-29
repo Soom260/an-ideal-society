@@ -4,8 +4,11 @@ export type Slot = 'A' | 'B';
 export type Part = 0 | 1 | 2;
 export const PART_NAMES = ['오전', '점심', '저녁'] as const;
 
-/** 파트 안의 단계. choose: 장소 고르는 중, act: 장소에서 활동·대화 */
-export type Phase = 'choose' | 'act';
+/**
+ * 파트 안의 단계. choose: 장소 고르는 중, act: 장소에서 활동·대화,
+ * night: 저녁 일정이 끝나고 각자 개인실 (무전만, 둘 다 잠들면 다음 날)
+ */
+export type Phase = 'choose' | 'act' | 'night';
 
 /** 기본 SD 도트 커스텀 파츠 (각 파츠 번호) */
 export interface SdLook {
@@ -55,6 +58,8 @@ export interface PlayerState {
   visited?: string[];
   /** 층 열람 권한 등급. 처음은 1 */
   grade?: number;
+  /** 밤에 잠들었는지 */
+  asleep?: boolean;
 }
 
 export interface Message {
@@ -66,6 +71,8 @@ export interface Message {
   expression?: string;
   day: number;
   part: Part;
+  /** 밤(개인실)에 보낸 무전 */
+  night?: boolean;
   at: number;
 }
 
@@ -87,4 +94,5 @@ export type Action =
   | { type: 'choosePlace'; slot: Slot; place: string }
   | { type: 'doActivity'; slot: Slot; activity: string }
   | { type: 'say'; slot: Slot; kind: 'talk' | 'radio'; text: string; expression?: string; id: string; at: number }
-  | { type: 'endPart'; slot: Slot };
+  | { type: 'endPart'; slot: Slot }
+  | { type: 'sleep'; slot: Slot; asleep: boolean };

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AREAS, findPlace, findRecord, type Area } from '../game/content';
 import { other, samePlace } from '../game/rules';
 import { PART_NAMES, type Action, type Character, type Slot, type TeamState } from '../game/types';
@@ -8,6 +8,7 @@ import { NodeMap, SectionMap, type Marker } from './NodeMap';
 import { Sprite } from './Sprite';
 import { isReceiving, radioNoise, CHANNEL, SceneStatic } from './radio';
 import { Win } from './Win';
+import { dayLabel, HomeView, NIGHT_CLOCK, PART_CLOCK, RoomView, Transition, type TransitionInfo } from './Screens';
 
 /** 초상: 올린 스탠딩(표정)이 있으면 그것, 없으면 SD 도트 */
 function Portrait({ character, expression }: { character: Character; expression?: string }) {
@@ -65,6 +66,51 @@ export function GameScreen({
   const [editing, setEditing] = useState(false);
   const [showRecords, setShowRecords] = useState(false);
   const [error, setError] = useState('');
+  /** 고르는 단계에서 홈을 보는지 지도를 보는지 (이미 골랐으면 지도) */
+  const [view, setView] = useState<'home' | 'map'>(mine.place ? 'map' : 'home');
+  const [transition, setTransition] = useState<TransitionInfo | null>(() => ({
+    key: Date.now(),
+    tag: 'IAS TERMINAL v2.130',
+    big: '이상사회',
+    lines: [
+      `신원 확인 ........ ${mine.character.name}`,
+      `파트너 링크 ...... ${partner ? partner.character.name : '대기'}`,
+      `${dayLabel(state.day)} ${state.phase === 'night' ? NIGHT_CLOCK : PART_CLOCK[state.part]} · 본청 네트워크 접속 승인`,
+    ],
+  }));
+  const endTransition = useCallback(() => setTransition(null), []);
+
+  // 파트·하루가 바뀌면 전환 화면을 띄우고 홈(밤이면 개인실)으로 돌아간다
+  const prev = useRef({ day: state.day, part: state.part, phase: state.phase });
+  useEffect(() => {
+    const p = prev.current;
+    prev.current = { day: state.day, part: state.part, phase: state.phase };
+    if (p.day === state.day && p.part === state.part && p.phase === state.phase) return;
+    const key = Date.now();
+    if (state.day !== p.day) {
+      setTransition({
+        key,
+        tag: 'SYSTEM // DAY CHANGE',
+        big: dayLabel(state.day),
+        lines: [`${dayLabel(p.day)} 기록 저장 완료`, '소등 해제', `${PART_CLOCK[0]} 기상`],
+      });
+    } else if (state.phase === 'night' && p.phase !== 'night') {
+      setTransition({
+        key,
+        tag: 'SYSTEM // CURFEW',
+        big: `${NIGHT_CLOCK} 개인실`,
+        lines: ['저녁 일정 종료', '개인실로 복귀합니다', '소등 전까지 무전 가능'],
+      });
+    } else if (state.part !== p.part) {
+      setTransition({
+        key,
+        tag: 'SYSTEM // SCHEDULE',
+        big: `${PART_CLOCK[state.part]} ${PART_NAMES[state.part]}`,
+        lines: [`${PART_NAMES[p.part]} 일정 종료`, '홈 단말로 복귀합니다'],
+      });
+    }
+    if (state.phase === 'choose' && (state.part !== p.part || state.day !== p.day)) setView('home');
+  }, [state.day, state.part, state.phase]);
 
   const together = samePlace(state);
   const receiving = isReceiving(state, me);
@@ -74,7 +120,7 @@ export function GameScreen({
 
   // Q·E로 지도 탭(본청/외부) 넘기기
   useEffect(() => {
-    if (state.phase !== 'choose' || editing) return;
+    if (state.phase !== 'choose' || view !== 'map' || editing) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return;
@@ -84,7 +130,7 @@ export function GameScreen({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [state.phase, editing]);
+  }, [state.phase, view, editing]);
 
   if (editing) {
     return (
@@ -108,12 +154,20 @@ export function GameScreen({
     if (!pl?.place || (s !== me && state.phase !== 'act')) return [];
     return [{ place: pl.place, label: s === me ? '나' : pl.character.name, mine: s === me }];
   });
-  const todayLog = mine.log.filter((l) => l.day === state.day && l.part === state.part);
-  const lastLine = [...state.messages].reverse().find((m) => m.day === state.day && m.part === state.part);
+  const night = state.phase === 'night';
+  const todayLog = night ? [] : mine.log.filter((l) => l.day === state.day && l.part === state.part);
+  const lastLine = [...state.messages]
+    .reverse()
+    .find((m) => m.day === state.day && m.part === state.part && !!m.night === night);
   const speaker = lastLine ? state.players[lastLine.from]?.character : undefined;
 
-  const hint =
-    state.phase === 'choose'
+  const hint = night
+    ? mine.asleep
+      ? '잠들었다. 파트너도 잠들면 다음 날이 된다.'
+      : '저녁 일정이 끝나 개인실로 돌아왔다. 잠들기 전까지 무전을 할 수 있다. 침대를 누르면 잠든다.'
+    : state.phase === 'choose' && view === 'home'
+      ? `${PART_NAMES[state.part]} 일정은 조사다. 단말에서 조사하기를 고른다.`
+      : state.phase === 'choose'
       ? mine.place
         ? `${findPlace(mine.place)?.name}(으)로 가기로 했다. 파트너의 선택을 기다린다.`
         : '이번 파트에 갈 곳을 지도에서 고른다.'
@@ -123,6 +177,7 @@ export function GameScreen({
 
   return (
     <div className="game">
+      {transition && <Transition info={transition} onDone={endTransition} />}
       <div className="col-main">
         {!canProgress && (
           <div className="banner">
@@ -132,12 +187,38 @@ export function GameScreen({
           </div>
         )}
 
-        {state.phase === 'choose' ? (
+        {night ? (
+          <Win title="room.view" className="view">
+            <RoomView
+              state={state}
+              me={me}
+              character={mine.character}
+              asleep={!!mine.asleep}
+              onSleep={(asleep) => run({ type: 'sleep', slot: me, asleep })}
+            />
+          </Win>
+        ) : state.phase === 'choose' && view === 'home' ? (
+          <Win title="home.sys" className="view">
+            <HomeView
+              state={state}
+              me={me}
+              partnerOnline={partnerOnline}
+              canProgress={canProgress}
+              onInvestigate={() => setView('map')}
+              onRecords={() => setShowRecords(true)}
+              onCharacter={() => setEditing(true)}
+              onLogout={onLogout}
+            />
+          </Win>
+        ) : state.phase === 'choose' ? (
           <Win
             title="map.view"
             className="view"
             extra={
               <span className="tabs">
+                <button className="tab" onClick={() => setView('home')}>
+                  ◂ 홈
+                </button>
                 {AREAS.map((a) => (
                   <button key={a} className={a === area ? 'tab on' : 'tab'} onClick={() => setArea(a)}>
                     {a}
@@ -230,6 +311,18 @@ export function GameScreen({
                   </button>
                 </div>
               )}
+              {night && (
+                <div className="choices">
+                  <span className="spacer" />
+                  {mine.asleep ? (
+                    <button onClick={() => run({ type: 'sleep', slot: me, asleep: false })}>일어나기</button>
+                  ) : (
+                    <button className="primary" onClick={() => run({ type: 'sleep', slot: me, asleep: true })}>
+                      침대에 눕기
+                    </button>
+                  )}
+                </div>
+              )}
               {error && <p className="error">{error}</p>}
             </div>
           </div>
@@ -257,7 +350,7 @@ export function GameScreen({
               </dd>
               <dt>일자</dt>
               <dd>
-                DAY {String(state.day).padStart(2, '0')} · {PART_NAMES[state.part]}
+                {dayLabel(state.day)} · {night ? '밤' : PART_NAMES[state.part]}
               </dd>
               <dt>권한</dt>
               <dd>등급 {mine.grade ?? 1}</dd>
