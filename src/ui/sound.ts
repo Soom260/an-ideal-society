@@ -23,7 +23,9 @@ export type Sfx =
   | 'wake'
   | 'page';
 
-const KEY = 'ias:sound';
+const KEY = 'ias:sound2';
+/** 전체 크기 */
+const GAIN = 1.1;
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let settings = load();
@@ -36,7 +38,7 @@ function load(): { on: boolean; volume: number } {
   } catch {
     /* 저장소를 못 쓰면 기본값 */
   }
-  return { on: true, volume: 0.5 };
+  return { on: true, volume: 0.7 };
 }
 
 export function soundSettings() {
@@ -49,7 +51,7 @@ export function setSound(next: Partial<typeof settings>) {
   } catch {
     /* 무시 */
   }
-  if (master) master.gain.value = settings.volume * 0.35;
+  if (master) master.gain.value = settings.volume * GAIN;
   listeners.forEach((f) => f());
 }
 export function onSoundChange(f: () => void) {
@@ -65,8 +67,12 @@ function audio(): AudioContext | null {
       if (!AC) return null;
       ctx = new AC();
       master = ctx.createGain();
-      master.gain.value = settings.volume * 0.35;
-      master.connect(ctx.destination);
+      master.gain.value = settings.volume * GAIN;
+      // 소리를 키워도 찢어지지 않게 눌러 준다
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.ratio.value = 4;
+      master.connect(comp).connect(ctx.destination);
     }
     if (ctx.state === 'suspended') void ctx.resume();
     return ctx;
@@ -148,9 +154,9 @@ function tick(c: AudioContext, band: number, at = 0, vol = 0.3, dur = 0.018) {
   const f = c.createBiquadFilter();
   f.type = 'bandpass';
   f.frequency.value = band;
-  f.Q.value = 2.5;
+  f.Q.value = 1.6;
   const g = c.createGain();
-  g.gain.value = vol;
+  g.gain.value = vol * 2.2;
   s.connect(f).connect(g).connect(master!);
   s.start(t);
 }
@@ -160,10 +166,11 @@ function thump(c: AudioContext, f0: number, f1: number, dur: number, at = 0, vol
   const t = c.currentTime + at;
   const o = c.createOscillator();
   const g = c.createGain();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(f0, t);
-  o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  g.gain.setValueAtTime(vol, t);
+  // 노트북·폰 스피커에서도 들리게 한 단계 올려 낸다
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(f0 * 1.7, t);
+  o.frequency.exponentialRampToValueAtTime(f1 * 1.7, t + dur);
+  g.gain.setValueAtTime(vol * 1.6, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g).connect(master!);
   o.start(t);
@@ -186,7 +193,7 @@ function swish(c: AudioContext, dur: number, from: number, to: number, at = 0, v
   f.frequency.exponentialRampToValueAtTime(to, t + dur);
   const g = c.createGain();
   g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(vol, t + dur * 0.3);
+  g.gain.linearRampToValueAtTime(vol * 1.8, t + dur * 0.3);
   g.gain.linearRampToValueAtTime(0, t + dur);
   s.connect(f).connect(g).connect(master!);
   s.start(t);
@@ -229,17 +236,17 @@ export function play(name: Sfx) {
       thump(c, 85, 60, 0.09, 0.12, 0.4);
       break;
     case 'type':
-      tick(c, 900 + Math.random() * 400, 0, 0.16, 0.008);
+      tick(c, 1300 + Math.random() * 500, 0, 0.18, 0.01);
       break;
     case 'page':
       swish(c, 0.14, 2600, 700, 0, 0.22);
       tick(c, 500, 0.11, 0.15, 0.02);
       break;
     case 'boot':
-      tone(c, 'triangle', 45, 90, 0.5, 0, 0.25);
-      noise(c, 0.4, 0, 0.08, 700, 6);
-      chunk(c, 0.5);
-      chunk(c, 0.68, 0.7);
+      tone(c, 'sawtooth', 110, 440, 0.35, 0, 0.18);
+      tone(c, 'square', 523, 523, 0.08, 0.4, 0.2);
+      tone(c, 'square', 659, 659, 0.08, 0.5, 0.2);
+      tone(c, 'square', 1047, 1047, 0.18, 0.6, 0.2);
       break;
     case 'part':
       chunk(c);
