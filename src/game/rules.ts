@@ -1,4 +1,4 @@
-import { canEnter, check, EVENTS, EXP, findActivity, findPlace, findRecord, gradeFor, LAST_DAY, pickEnding } from './content';
+import { canEnter, check, EVENTS, EXP, findActivity, findPlace, findRecord, gradeFor, LAST_DAY, pickEnding, recordParts } from './content';
 import { MISSIONS, resolveTurn, startBattle } from './battle';
 import type { Action, Flags, LogLine, Part, PlayerState, Slot, TeamState } from './types';
 
@@ -230,10 +230,22 @@ export function apply(state: TeamState, action: Action): TeamState {
       const partner = state.players[other(action.slot)];
       if (!partner) throw new GameError('파트너가 없습니다.');
       if (!p.records.includes(action.record)) throw new GameError('내가 찾은 기록만 전할 수 있습니다.');
-      if (p.sent?.includes(action.record)) throw new GameError('이미 전한 기록입니다.');
       const kind = samePlace(state) ? 'talk' : 'radio';
       if (kind === 'radio' && state.phase === 'choose') throw new GameError('조사 중이거나 밤에만 무전으로 전할 수 있습니다.');
-      const title = findRecord(action.record)?.title ?? '기록';
+      const rec = findRecord(action.record);
+      const title = rec?.title ?? '기록';
+      const all = recordParts(rec).map((x) => x.id);
+      const before = p.sentParts?.[action.record] ?? (p.sent?.includes(action.record) ? all : []);
+      const chosen = (action.parts ?? all).filter((id) => all.includes(id));
+      if (!chosen.length) throw new GameError('전할 문단을 하나 이상 남겨야 합니다.');
+      const fresh = chosen.filter((id) => !before.includes(id));
+      if (!fresh.length) throw new GameError('이미 전한 내용입니다.');
+      const sentNow = [...before, ...fresh];
+      const heard = partner.receivedParts?.[action.record] ?? [];
+      const partFlags: Record<string, number> = { [`shared:${action.record}`]: 1 };
+      for (const id of fresh) partFlags[`shared:${action.record}:${id}`] = 1;
+      if (all.every((id) => sentNow.includes(id))) partFlags[`shared:${action.record}:all`] = 1;
+      const masked = chosen.length < all.length;
       let next: TeamState = {
         ...state,
         messages: [
@@ -244,23 +256,38 @@ export function apply(state: TeamState, action: Action): TeamState {
             kind,
             text: `[기록 전달] ${title}`,
             record: action.record,
+            parts: chosen,
             day: state.day,
             part: state.part,
             ...(state.phase === 'night' ? { night: true } : {}),
             at: action.at,
           },
         ],
-        // 엔딩·활동 조건에 쓸 수 있게: shared:<기록 id>
-        flags: addFlags(state.flags, { [`shared:${action.record}`]: 1 }),
+        // 엔딩·활동 조건에 쓸 수 있게 (값을 더하지 않고 1로 둔다)
+        flags: { ...(state.flags ?? {}), ...partFlags },
       };
-      next = withPlayer(next, log({ ...p, sent: [...(p.sent ?? []), action.record] }, state, 'system', `${partner.character.name}에게 「${title}」을(를) 전했다.`));
+      const how = masked ? ' 일부를 가려서' : '';
+      const addOnce = (xs: string[] | undefined, x: string) => (xs?.includes(x) ? xs : [...(xs ?? []), x]);
       next = withPlayer(
         next,
         log(
-          { ...partner, received: [...(partner.received ?? []), action.record] },
+          { ...p, sent: addOnce(p.sent, action.record), sentParts: { ...p.sentParts, [action.record]: sentNow } },
           state,
           'system',
-          `${p.character.name}에게서 「${title}」을(를) 전해 들었다.`,
+          `${partner.character.name}에게 「${title}」을(를)${how} 전했다.`,
+        ),
+      );
+      next = withPlayer(
+        next,
+        log(
+          {
+            ...partner,
+            received: addOnce(partner.received, action.record),
+            receivedParts: { ...partner.receivedParts, [action.record]: [...heard, ...chosen.filter((id) => !heard.includes(id))] },
+          },
+          state,
+          'system',
+          `${p.character.name}에게서 「${title}」을(를)${masked ? ' 일부 가려진 채로' : ''} 전해 들었다.`,
         ),
       );
       return next;

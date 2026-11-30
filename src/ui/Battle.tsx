@@ -67,7 +67,7 @@ function CutIn({ combos, chars, onDone }: { combos: ComboId[]; chars: Character[
   done.current = onDone;
   useEffect(() => {
     play('cutin');
-    const t = window.setTimeout(() => done.current(), 1500);
+    const t = window.setTimeout(() => done.current(), 1100);
     return () => window.clearTimeout(t);
   }, []);
   return (
@@ -103,6 +103,8 @@ export function BattleView({
   const [action, setAction] = useState<ActionKind | null>(null);
   const [target, setTarget] = useState<string | null>(null);
   const [cutin, setCutin] = useState<ComboId[] | null>(null);
+  /** 맞았을 때 화면 흔들림 (턴 번호로 다시 재생) */
+  const [shake, setShake] = useState(0);
   const place = findPlace(state.players[me]?.place);
   const picked = b.picks[me];
   const down = b.hp[me] <= 0;
@@ -117,12 +119,16 @@ export function BattleView({
     setTarget(null);
     if (b.combos.length) setCutin(b.combos);
     else if (b.hits?.length) play('hit');
+    // 우리 편이 맞으면 크게, 적만 맞으면 작게 흔든다
+    if (b.hits?.some((h) => h.target === 'A' || h.target === 'B')) setShake(b.turn * 2);
+    else if (b.hits?.length) setShake(b.turn * 2 + 1);
     if (b.result) window.setTimeout(() => play(b.result === 'win' ? 'levelUp' : 'sleep'), 300);
   }, [b.turn, b.combos, b.hits, b.result]);
 
   const canConfirm = !!action && (action !== 'attack' || !!target) && !picked && !down && !b.result;
   const confirm = () => {
     if (!canConfirm) return;
+    play('confirm');
     run({ type: 'battlePick', slot: me, action: action!, target: action === 'attack' ? target! : undefined });
   };
 
@@ -165,7 +171,7 @@ export function BattleView({
         />
       )}
       <Win title={`battle.view — ${m.name}`} className="view" extra={<span className="turn-tag">TURN {String(b.turn).padStart(2, '0')}</span>}>
-        <div className="battle">
+        <div key={shake} className={`battle ${shake ? (shake % 2 ? 'shake-s' : 'shake') : ''}`}>
           {place?.image && <img className="battle-bg" src={place.image} alt="" />}
           <div className="battle-enemies">
             {b.enemies.map((e) => {
@@ -183,8 +189,8 @@ export function BattleView({
                     play('move');
                   }}
                 >
-                  {it && !dead && <span className={`intent ${it.cls}`}>{it.text}</span>}
-                  <span className="enemy-art">
+                  {it && !dead && <span key={b.turn} className={`intent ${it.cls}`}>{it.text}</span>}
+                  <span key={dmg ? b.turn : 0} className={`enemy-art ${dmg ? 'hit' : ''}`}>
                     {def.look === 'drone' ? <PixelArt rows={DRONE} pal={DRONE_PAL} scale={4} /> : <Sprite character={GUARD} scale={3} />}
                     {!!dmg && (
                       <span key={b.turn} className="dmg">
@@ -205,7 +211,7 @@ export function BattleView({
               const dmg = hitOn(s);
               return (
                 <div key={s} className={`member ${b.hp[s] <= 0 ? 'down' : ''} ${s === me ? 'me' : ''}`}>
-                  <span className="member-art">
+                  <span key={dmg ? b.turn : 0} className={`member-art ${dmg ? 'hit' : ''}`}>
                     <Sprite character={ch} scale={2} />
                     {!!dmg && (
                       <span key={b.turn} className="dmg">

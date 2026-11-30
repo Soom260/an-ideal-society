@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { PART_NAMES, type Message, type Slot, type TeamState } from '../game/types';
 import { isReceiving, radioNoise, Waveform } from './radio';
 import { EXPRESSION_MARK, parseExpression } from '../game/expression';
-import { findRecord } from '../game/content';
+import { findRecord, recordParts } from '../game/content';
+import { RecordText, sentPartsOf } from './RecordText';
 
 /**
  * 대화 창 또는 무전 창.
@@ -21,9 +22,11 @@ export function ChatPanel({
   kind: 'talk' | 'radio';
   onSend: (kind: 'talk' | 'radio', text: string, expression?: string) => string | null;
   /** 내가 찾은 기록을 파트너에게 넘기기 */
-  onShare?: (record: string) => string | null;
+  onShare?: (record: string, parts: string[]) => string | null;
 }) {
   const [sharing, setSharing] = useState(false);
+  /** 가리는 중인 기록과 가린 문단 */
+  const [masking, setMasking] = useState<{ record: string; hidden: string[] } | null>(null);
   const shown = state.messages.filter((m) =>
     kind === 'radio'
       ? m.kind === 'radio'
@@ -37,6 +40,7 @@ export function ChatPanel({
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const live = kind === 'radio' && isReceiving(state, me);
+  const unsent = mine.records.filter((r) => sentPartsOf(mine, r).length < recordParts(findRecord(r)).length);
 
   // 무전기: 입력칸 밖에서 스페이스를 누르면 바로 말할 수 있게 입력칸으로
   useEffect(() => {
@@ -80,7 +84,9 @@ export function ChatPanel({
                 <div className={`bubble ${m.kind}`}>
                   {m.record ? (
                     <span className="record-card">
-                      <b>▤ 기록 전달</b> {findRecord(m.record)?.title}
+                      <b>▤ 기록 전달{m.parts && m.parts.length < recordParts(findRecord(m.record)).length ? ' (일부 가림)' : ''}</b>{' '}
+                      {findRecord(m.record)?.title}
+                      <RecordText record={m.record} visible={m.parts} />
                     </span>
                   ) : m.kind === 'radio' && m.from !== me ? (
                     radioNoise(m.text, m.id)
@@ -112,26 +118,62 @@ export function ChatPanel({
           ))}
         </div>
       )}
-      {onShare && sharing && (
+      {onShare && sharing && !masking && (
         <div className="share-list">
           <span className="muted small">파트너에게 넘길 기록</span>
-          {mine.records.filter((r) => !mine.sent?.includes(r)).length === 0 && <p className="muted small">넘길 수 있는 기록이 없다.</p>}
-          {mine.records
-            .filter((r) => !mine.sent?.includes(r))
-            .map((r) => (
+          {unsent.length === 0 && <p className="muted small">넘길 수 있는 기록이 없다.</p>}
+          {unsent.map((r) => (
+            <button key={r} type="button" className="share-item" onClick={() => setMasking({ record: r, hidden: [] })}>
+              ▤ {findRecord(r)?.title}
+              {sentPartsOf(mine, r).length > 0 && <small className="muted"> · 일부 전함</small>}
+            </button>
+          ))}
+        </div>
+      )}
+      {onShare && masking && (
+        <div className="share-list masker">
+          <span className="muted small">숨길 문단을 눌러 가린다. 가린 곳은 파트너에게 검게 보인다.</span>
+          <b className="small">{findRecord(masking.record)?.title}</b>
+          {recordParts(findRecord(masking.record)).map((x) => {
+            const done = sentPartsOf(mine, masking.record).includes(x.id);
+            const hidden = masking.hidden.includes(x.id);
+            return (
               <button
-                key={r}
+                key={x.id}
                 type="button"
-                className="share-item"
-                onClick={() => {
-                  const err = onShare(r);
-                  setError(err ?? '');
-                  if (!err) setSharing(false);
-                }}
+                className={`mask-line ${hidden ? 'hidden' : ''} ${done ? 'done' : ''}`}
+                disabled={done}
+                onClick={() =>
+                  setMasking({ ...masking, hidden: hidden ? masking.hidden.filter((h) => h !== x.id) : [...masking.hidden, x.id] })
+                }
               >
-                ▤ {findRecord(r)?.title}
+                <span className="mask-text">{x.text}</span>
+                <small>{done ? '이미 전함' : hidden ? '가림' : '보냄'}</small>
               </button>
-            ))}
+            );
+          })}
+          <div className="mask-actions">
+            <button type="button" onClick={() => setMasking(null)}>
+              ◂ 뒤로
+            </button>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                const send = recordParts(findRecord(masking.record))
+                  .map((x) => x.id)
+                  .filter((id) => !masking.hidden.includes(id));
+                const err = onShare(masking.record, send);
+                setError(err ?? '');
+                if (!err) {
+                  setMasking(null);
+                  setSharing(false);
+                }
+              }}
+            >
+              {masking.hidden.length ? '가린 채로 전하기' : '전부 전하기'}
+            </button>
+          </div>
         </div>
       )}
       <form
@@ -171,7 +213,10 @@ export function ChatPanel({
             type="button"
             className={sharing ? 'share-btn on' : 'share-btn'}
             title="찾은 기록을 파트너에게 넘긴다"
-            onClick={() => setSharing(!sharing)}
+            onClick={() => {
+              setSharing(!sharing);
+              setMasking(null);
+            }}
           >
             ▤
           </button>

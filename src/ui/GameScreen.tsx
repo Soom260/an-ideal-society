@@ -11,6 +11,7 @@ import { Win } from './Win';
 import { play } from './sound';
 import { ArchiveMini, ArchiveView } from './Archive';
 import { BattleView } from './Battle';
+import { setTrack } from './music';
 import { dayLabel, EndingView, GrowthPanel, HomeView, NIGHT_CLOCK, PART_CLOCK, RoomView, Transition, type TransitionInfo } from './Screens';
 
 /** 초상: 올린 스탠딩(표정)이 있으면 그것, 없으면 SD 도트 */
@@ -225,6 +226,18 @@ export function GameScreen({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [state.phase, view, editing]);
+
+  // 배경음: 화면에 따라 곡을 바꾼다
+  const track =
+    state.phase === 'battle'
+      ? 'battle'
+      : state.phase === 'night'
+        ? 'night'
+        : editing || archive || state.phase === 'ending' || (state.phase === 'choose' && view === 'home')
+          ? 'home'
+          : 'explore';
+  useEffect(() => setTrack(track), [track]);
+  useEffect(() => () => setTrack(null), []);
 
   if (editing) {
     return (
@@ -585,8 +598,8 @@ export function GameScreen({
                   state={state}
                   me={me}
                   kind={comm}
-                  onShare={(record) => {
-                    const err = dispatch({ type: 'shareRecord', slot: me, record, id: crypto.randomUUID(), at: Date.now() });
+                  onShare={(record, parts) => {
+                    const err = dispatch({ type: 'shareRecord', slot: me, record, parts, id: crypto.randomUUID(), at: Date.now() });
                     play(err ? 'denied' : 'record');
                     return err;
                   }}

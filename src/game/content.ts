@@ -69,7 +69,22 @@ export interface GameEvent {
   /** 발견한 사람만 보는 문구 */
   text: string[];
   /** 찾은 사람에게 생기는 기록 */
-  record?: { id: string; title: string; body: string };
+  record?: RecordDef;
+}
+
+/**
+ * 기록. parts로 나누면 문단마다 따로 가리고 전할 수 있다.
+ * 전한 문단마다 루트 값 shared:<기록 id>:<문단 id>가 생기고, 전부 전하면 shared:<기록 id>:all.
+ */
+export interface RecordDef {
+  id: string;
+  title: string;
+  body: string;
+  parts?: { id: string; text: string }[];
+}
+export function recordParts(r: RecordDef | undefined): { id: string; text: string }[] {
+  if (!r) return [];
+  return r.parts?.length ? r.parts : [{ id: 'all', text: r.body }];
 }
 
 /** 장소 그림 경로. 배포 위치와 상관없이 쓰려고 BASE_URL을 붙인다 */
@@ -371,6 +386,11 @@ export const EVENTS: Record<string, GameEvent> = {
       id: 'record-001',
       title: '(임시) 출처 불명의 기록',
       body: '(임시) 이 문서는 정보 비대칭 테스트용이다. 파트너에게 말로 전해야 한다.',
+      parts: [
+        { id: 'a', text: '(임시) 수신: 본청 관리국. 지난달 B3 기관실 정비 기록에서 한 사람이 빠졌다.' },
+        { id: 'b', text: '(임시) 빠진 사람의 이름은 명단에서 지워졌다. 담당자는 묻지 말 것.' },
+        { id: 'c', text: '(임시) 이 문서를 읽은 사람은 다음 정기 면담 대상이 된다.' },
+      ],
     },
   },
 };
@@ -475,6 +495,6 @@ export function findActivity(placeId: string, activityId: string): Activity | un
   return findPlace(placeId)?.activities.find((a) => a.id === activityId);
 }
 
-export function findRecord(recordId: string) {
+export function findRecord(recordId: string): RecordDef | undefined {
   return Object.values(EVENTS).find((e) => e.record?.id === recordId)?.record;
 }

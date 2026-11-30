@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { EVENTS, findPlace, findRecord, PLACES, recordsAt, REGIONS, type Region } from '../game/content';
+import { EVENTS, findPlace, findRecord, PLACES, recordParts, recordsAt, REGIONS, type Region } from '../game/content';
+import { heardPartsOf, RecordText, sentPartsOf } from './RecordText';
 import { PART_NAMES, type Message, type PlayerState, type Slot, type TeamState } from '../game/types';
 import { radioNoise } from './radio';
 import { dayLabel } from './Screens';
@@ -22,14 +23,17 @@ export interface Entry {
 
 /** 게임 안의 모든 기록 id */
 const allRecords = () => Object.values(EVENTS).flatMap((e) => (e.record ? [e.record.id] : []));
-type RecStatus = 'sent' | 'kept' | 'received' | null;
+type RecStatus = 'sent' | 'partial' | 'kept' | 'received' | null;
 /** 내 기록의 상태: 찾고 전함 / 찾았지만 아직 안 전함 / 파트너에게 전해 들음 / 모름 */
 function recordStatus(mine: PlayerState, id: string): RecStatus {
-  if (mine.records.includes(id)) return mine.sent?.includes(id) ? 'sent' : 'kept';
+  if (mine.records.includes(id)) {
+    const n = sentPartsOf(mine, id).length;
+    return n === 0 ? 'kept' : n < recordParts(findRecord(id)).length ? 'partial' : 'sent';
+  }
   if (mine.received?.includes(id)) return 'received';
   return null;
 }
-const STATUS_LABEL = { sent: '파트너에게 전함', kept: '아직 안 전함', received: '전해 들음' } as const;
+const STATUS_LABEL = { sent: '파트너에게 전함', partial: '일부만 전함', kept: '아직 안 전함', received: '전해 들음' } as const;
 
 function RecordNote({ id, mine }: { id: string; mine: PlayerState }) {
   const r = findRecord(id);
@@ -43,7 +47,11 @@ function RecordNote({ id, mine }: { id: string; mine: PlayerState }) {
   return (
     <article className={`note-record st-${st}`}>
       <h4>{r?.title}</h4>
-      <p>{r?.body}</p>
+      {st === 'received' ? (
+        <RecordText record={id} visible={heardPartsOf(mine, id)} />
+      ) : (
+        <RecordText record={id} marked={recordParts(r).length > 1 ? sentPartsOf(mine, id) : undefined} />
+      )}
       <small>
         {st === 'received' ? '파트너에게 전해 들은 정보' : '내가 찾은 정보'} · <b>{STATUS_LABEL[st]}</b>
       </small>

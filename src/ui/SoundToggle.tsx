@@ -22,6 +22,14 @@ export function SoundToggle() {
       >
         {s.on ? '♪ 소리 켬' : '♪ 소리 끔'}
       </button>
+      <button
+        className={s.on && s.music ? 'on' : ''}
+        disabled={!s.on}
+        onClick={() => setSound({ music: !s.music })}
+        aria-label={s.music ? '배경음 끄기' : '배경음 켜기'}
+      >
+        {s.music ? '♫ 음악 켬' : '♫ 음악 끔'}
+      </button>
       <input
         type="range"
         min={0}

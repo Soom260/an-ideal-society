@@ -66,6 +66,10 @@ export interface PlayerState {
   received?: string[];
   /** 내가 파트너에게 전한 기록 id */
   sent?: string[];
+  /** 기록별로 전한 문단 id (일부만 전할 수 있다) */
+  sentParts?: Record<string, string[]>;
+  /** 기록별로 전해 들은 문단 id */
+  receivedParts?: Record<string, string[]>;
   /** 이번 파트를 마쳤는지 */
   partDone: boolean;
   log: LogLine[];
@@ -94,6 +98,8 @@ export interface Message {
   night?: boolean;
   /** 기록을 전달한 메시지면 그 기록 id */
   record?: string;
+  /** 이번에 전한 문단 id. 나머지는 가려서 보냈다 */
+  parts?: string[];
   at: number;
 }
 
@@ -128,4 +134,4 @@ export type Action =
   | { type: 'choose'; slot: Slot; option: string }
   | { type: 'battlePick'; slot: Slot; action: ActionKind; target?: string }
   | { type: 'endBattle'; slot: Slot }
-  | { type: 'shareRecord'; slot: Slot; record: string; id: string; at: number };
+  | { type: 'shareRecord'; slot: Slot; record: string; parts?: string[]; id: string; at: number };

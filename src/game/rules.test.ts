@@ -185,6 +185,23 @@ describe('선택지·루트·엔딩', () => {
     expect(() => apply(s, { type: 'shareRecord', slot: 'A', record: 'record-001', id: 'y', at: 2 })).toThrow(GameError);
   });
 
+  it('기록 일부만 가려서 전하면 전한 문단만 루트 값이 된다', () => {
+    let s = run(team(), { type: 'choosePlace', slot: 'A', place: 'store' }, { type: 'choosePlace', slot: 'B', place: 'mess' });
+    s = apply(s, { type: 'doActivity', slot: 'A', activity: 'store-search' });
+    expect(() => apply(s, { type: 'shareRecord', slot: 'A', record: 'record-001', parts: [], id: 'x', at: 1 })).toThrow(GameError);
+    s = apply(s, { type: 'shareRecord', slot: 'A', record: 'record-001', parts: ['a'], id: 'x', at: 1 });
+    expect(s.flags?.['shared:record-001:a']).toBe(1);
+    expect(s.flags?.['shared:record-001:b']).toBeUndefined();
+    expect(s.flags?.['shared:record-001:all']).toBeUndefined();
+    expect(s.players.B?.receivedParts?.['record-001']).toEqual(['a']);
+    expect(() => apply(s, { type: 'shareRecord', slot: 'A', record: 'record-001', parts: ['a'], id: 'y', at: 2 })).toThrow(GameError);
+    // 나중에 나머지를 더 전할 수 있다
+    s = apply(s, { type: 'shareRecord', slot: 'A', record: 'record-001', parts: ['b', 'c'], id: 'z', at: 3 });
+    expect(s.flags?.['shared:record-001:all']).toBe(1);
+    expect(s.players.A?.sentParts?.['record-001']).toEqual(['a', 'b', 'c']);
+    expect(s.players.B?.receivedParts?.['record-001']).toEqual(['a', 'b', 'c']);
+  });
+
   it('루트 조건이 맞아야 열리는 활동', () => {
     const s = both('lobby');
     expect(() => apply(s, { type: 'doActivity', slot: 'A', activity: 'lobby-board' })).toThrow(GameError);

@@ -30,17 +30,20 @@ const KEY = 'ias:sound2';
 const GAIN = 1.1;
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let musicBus: GainNode | null = null;
+/** 배경음 크기 (효과음 대비) */
+const MUSIC_GAIN = 0.55;
 let settings = load();
 const listeners = new Set<() => void>();
 
-function load(): { on: boolean; volume: number } {
+function load(): { on: boolean; volume: number; music: boolean } {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '');
-    if (typeof v?.on === 'boolean' && typeof v?.volume === 'number') return v;
+    if (typeof v?.on === 'boolean' && typeof v?.volume === 'number') return { music: true, ...v };
   } catch {
     /* 저장소를 못 쓰면 기본값 */
   }
-  return { on: true, volume: 0.7 };
+  return { on: true, volume: 0.7, music: true };
 }
 
 export function soundSettings() {
@@ -54,6 +57,7 @@ export function setSound(next: Partial<typeof settings>) {
     /* 무시 */
   }
   if (master) master.gain.value = settings.volume * GAIN;
+  if (musicBus) musicBus.gain.value = settings.volume * MUSIC_GAIN;
   listeners.forEach((f) => f());
 }
 export function onSoundChange(f: () => void) {
@@ -75,12 +79,22 @@ function audio(): AudioContext | null {
       comp.threshold.value = -14;
       comp.ratio.value = 4;
       master.connect(comp).connect(ctx.destination);
+      musicBus = ctx.createGain();
+      musicBus.gain.value = settings.volume * MUSIC_GAIN;
+      musicBus.connect(comp);
     }
     if (ctx.state === 'suspended') void ctx.resume();
     return ctx;
   } catch {
     return null;
   }
+}
+
+/** 배경음용: 소리가 켜져 있으면 오디오와 배경음 출력 */
+export function musicOut(): { c: AudioContext; out: GainNode } | null {
+  if (!settings.music) return null;
+  const c = audio();
+  return c && musicBus ? { c, out: musicBus } : null;
 }
 
 /** 첫 입력 때 소리를 깨워 둔다 */
