@@ -166,6 +166,25 @@ describe('선택지·루트·엔딩', () => {
     expect(s.players.A?.pending).toBeNull();
   });
 
+  it('내가 고른 것은 내 수치에도 쌓인다', () => {
+    let s = apply(both('mess'), { type: 'doActivity', slot: 'A', activity: 'mess-listen' });
+    s = apply(s, { type: 'choose', slot: 'A', option: 'ignore' });
+    expect(s.players.A?.flags).toEqual({ doubt: 1 });
+    expect(s.players.B?.flags ?? {}).toEqual({});
+  });
+
+  it('찾은 기록을 파트너에게 전하면 전달 여부가 남는다', () => {
+    let s = run(team(), { type: 'choosePlace', slot: 'A', place: 'store' }, { type: 'choosePlace', slot: 'B', place: 'mess' });
+    expect(() => apply(s, { type: 'shareRecord', slot: 'A', record: 'record-001', id: 'x', at: 1 })).toThrow(GameError);
+    s = apply(s, { type: 'doActivity', slot: 'A', activity: 'store-search' });
+    s = apply(s, { type: 'shareRecord', slot: 'A', record: 'record-001', id: 'x', at: 1 });
+    expect(s.messages[s.messages.length - 1]).toMatchObject({ kind: 'radio', record: 'record-001' });
+    expect(s.players.A?.sent).toEqual(['record-001']);
+    expect(s.players.B?.received).toEqual(['record-001']);
+    expect(s.flags?.['shared:record-001']).toBe(1);
+    expect(() => apply(s, { type: 'shareRecord', slot: 'A', record: 'record-001', id: 'y', at: 2 })).toThrow(GameError);
+  });
+
   it('루트 조건이 맞아야 열리는 활동', () => {
     const s = both('lobby');
     expect(() => apply(s, { type: 'doActivity', slot: 'A', activity: 'lobby-board' })).toThrow(GameError);

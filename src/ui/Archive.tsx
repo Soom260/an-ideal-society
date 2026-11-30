@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { findPlace, findRecord, PLACES, recordsAt, REGIONS, type Region } from '../game/content';
+import { EVENTS, findPlace, findRecord, PLACES, recordsAt, REGIONS, type Region } from '../game/content';
 import { PART_NAMES, type Message, type PlayerState, type Slot, type TeamState } from '../game/types';
 import { radioNoise } from './radio';
 import { dayLabel } from './Screens';
@@ -20,6 +20,37 @@ export interface Entry {
   meta?: string;
 }
 
+/** 게임 안의 모든 기록 id */
+const allRecords = () => Object.values(EVENTS).flatMap((e) => (e.record ? [e.record.id] : []));
+type RecStatus = 'sent' | 'kept' | 'received' | null;
+/** 내 기록의 상태: 찾고 전함 / 찾았지만 아직 안 전함 / 파트너에게 전해 들음 / 모름 */
+function recordStatus(mine: PlayerState, id: string): RecStatus {
+  if (mine.records.includes(id)) return mine.sent?.includes(id) ? 'sent' : 'kept';
+  if (mine.received?.includes(id)) return 'received';
+  return null;
+}
+const STATUS_LABEL = { sent: '파트너에게 전함', kept: '아직 안 전함', received: '전해 들음' } as const;
+
+function RecordNote({ id, mine }: { id: string; mine: PlayerState }) {
+  const r = findRecord(id);
+  const st = recordStatus(mine, id);
+  if (!st)
+    return (
+      <article className="note-record locked">
+        <h4>▒▒▒ 미확인 정보</h4>
+      </article>
+    );
+  return (
+    <article className={`note-record st-${st}`}>
+      <h4>{r?.title}</h4>
+      <p>{r?.body}</p>
+      <small>
+        {st === 'received' ? '파트너에게 전해 들은 정보' : '내가 찾은 정보'} · <b>{STATUS_LABEL[st]}</b>
+      </small>
+    </article>
+  );
+}
+
 const placesOf = (r: Region) => PLACES.filter((p) => r.area && p.area === r.area);
 const partKey = (m: Message) => (m.night ? 3 : m.part);
 const PART_LABEL = [...PART_NAMES, '밤'];
@@ -28,7 +59,7 @@ function regionOpen(r: Region, mine: PlayerState) {
   return !!r.area && placesOf(r).some((p) => mine.visited?.includes(p.id));
 }
 
-export function buildIndex(state: TeamState, me: Slot): { regions: Entry[]; talks: Entry[] } {
+export function buildIndex(state: TeamState, me: Slot): { regions: Entry[]; infos: Entry[]; talks: Entry[] } {
   const mine = state.players[me]!;
   const regions: Entry[] = [];
   for (const r of REGIONS) {
@@ -61,7 +92,17 @@ export function buildIndex(state: TeamState, me: Slot): { regions: Entry[]; talk
       talks.push({ id: `talk:${d}:${k}`, label: PART_LABEL[k], depth: 1, locked: n === 0, meta: n ? `${n}건` : '없음' });
     }
   }
-  return { regions, talks };
+  const infos: Entry[] = allRecords().map((id) => {
+    const st = recordStatus(mine, id);
+    return {
+      id: `rec:${id}`,
+      label: st ? findRecord(id)?.title ?? id : '▒▒▒ 미확인 정보',
+      depth: 0,
+      locked: !st,
+      meta: st ? STATUS_LABEL[st] : '',
+    };
+  });
+  return { regions, infos, talks };
 }
 
 function Lines({ messages, state, me }: { messages: Message[]; state: TeamState; me: Slot }) {
@@ -141,20 +182,23 @@ function Page({ id, state, me, onGo }: { id: string; state: TeamState; me: Slot;
         ))}
         <h3>수집 정보</h3>
         {recs.length === 0 && <p className="note-empty">이곳에서 찾을 수 있는 정보가 없다.</p>}
-        {recs.map((rid) => {
-          const r = findRecord(rid);
-          return mine.records.includes(rid) ? (
-            <article key={rid} className="note-record">
-              <h4>{r?.title}</h4>
-              <p>{r?.body}</p>
-              <small>나만 볼 수 있는 정보</small>
-            </article>
-          ) : (
-            <article key={rid} className="note-record locked">
-              <h4>▒▒▒ 미확인 정보</h4>
-            </article>
-          );
-        })}
+        {recs.map((rid) => (
+          <RecordNote key={rid} id={rid} mine={mine} />
+        ))}
+      </>
+    );
+  }
+
+  if (kind === 'rec') {
+    const place = PLACES.find((pl) => recordsAt(pl.id).includes(key));
+    return (
+      <>
+        <h2>수집 정보</h2>
+        <p className="note-lead">
+          {place ? `${place.name}에서 나온 정보` : '출처 불명'} · 정보마다 파트너에게 전했는지가 남는다
+        </p>
+        <RecordNote id={key} mine={mine} />
+        <p className="note-empty">대화·무전 창의 ▤ 버튼으로 내가 찾은 정보를 파트너에게 넘길 수 있다.</p>
       </>
     );
   }
@@ -208,8 +252,8 @@ export function ArchiveView({
   initial?: string;
   onClose: () => void;
 }) {
-  const { regions, talks } = useMemo(() => buildIndex(state, me), [state, me]);
-  const all = [...regions, ...talks];
+  const { regions, infos, talks } = useMemo(() => buildIndex(state, me), [state, me]);
+  const all = [...regions, ...infos, ...talks];
   const open = all.filter((e) => !e.locked);
   const [cur, setCur] = useState(initial && open.some((e) => e.id === initial) ? initial : open[0]?.id ?? '');
 
@@ -269,7 +313,8 @@ export function ArchiveView({
       <div className="archive-body">
         <nav className="archive-index" aria-label="인덱스">
           {section('지역', 'A', regions)}
-          {section('대화 기록', 'B', talks)}
+          {section('수집 정보', 'B', infos)}
+          {section('대화 기록', 'C', talks)}
         </nav>
         <div className="note">
           <div className="note-tab">FILE {fileNo}</div>
@@ -282,7 +327,7 @@ export function ArchiveView({
 
 /** 홈 오른쪽의 기록 열람 미니 보기. 누르면 그 항목으로 큰 화면이 열린다 */
 export function ArchiveMini({ state, me, onOpen }: { state: TeamState; me: Slot; onOpen: (id?: string) => void }) {
-  const [tab, setTab] = useState<'regions' | 'talks'>('regions');
+  const [tab, setTab] = useState<'regions' | 'infos' | 'talks'>('regions');
   const idx = useMemo(() => buildIndex(state, me), [state, me]);
   const list = idx[tab].filter((e) => e.depth === 0 || !e.locked);
   return (
@@ -290,6 +335,9 @@ export function ArchiveMini({ state, me, onOpen }: { state: TeamState; me: Slot;
       <div className="mini-tabs">
         <button className={tab === 'regions' ? 'tab on' : 'tab'} onClick={() => setTab('regions')}>
           지역
+        </button>
+        <button className={tab === 'infos' ? 'tab on' : 'tab'} onClick={() => setTab('infos')}>
+          정보
         </button>
         <button className={tab === 'talks' ? 'tab on' : 'tab'} onClick={() => setTab('talks')}>
           대화 기록

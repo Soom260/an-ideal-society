@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PART_NAMES, type Message, type Slot, type TeamState } from '../game/types';
 import { isReceiving, radioNoise, Waveform } from './radio';
 import { EXPRESSION_MARK, parseExpression } from '../game/expression';
+import { findRecord } from '../game/content';
 
 /**
  * 대화 창 또는 무전 창.
@@ -13,12 +14,16 @@ export function ChatPanel({
   me,
   kind,
   onSend,
+  onShare,
 }: {
   state: TeamState;
   me: Slot;
   kind: 'talk' | 'radio';
   onSend: (kind: 'talk' | 'radio', text: string, expression?: string) => string | null;
+  /** 내가 찾은 기록을 파트너에게 넘기기 */
+  onShare?: (record: string) => string | null;
 }) {
+  const [sharing, setSharing] = useState(false);
   const shown = state.messages.filter((m) =>
     kind === 'radio'
       ? m.kind === 'radio'
@@ -73,7 +78,15 @@ export function ChatPanel({
               <div className={`bubble-row ${m.from === me ? 'me' : 'them'}`}>
                 {m.from !== me && <span className="who">{who}</span>}
                 <div className={`bubble ${m.kind}`}>
-                  {m.kind === 'radio' && m.from !== me ? radioNoise(m.text, m.id) : m.text}
+                  {m.record ? (
+                    <span className="record-card">
+                      <b>▤ 기록 전달</b> {findRecord(m.record)?.title}
+                    </span>
+                  ) : m.kind === 'radio' && m.from !== me ? (
+                    radioNoise(m.text, m.id)
+                  ) : (
+                    m.text
+                  )}
                 </div>
               </div>
             </div>
@@ -97,6 +110,28 @@ export function ChatPanel({
               {n}
             </button>
           ))}
+        </div>
+      )}
+      {onShare && sharing && (
+        <div className="share-list">
+          <span className="muted small">파트너에게 넘길 기록</span>
+          {mine.records.filter((r) => !mine.sent?.includes(r)).length === 0 && <p className="muted small">넘길 수 있는 기록이 없다.</p>}
+          {mine.records
+            .filter((r) => !mine.sent?.includes(r))
+            .map((r) => (
+              <button
+                key={r}
+                type="button"
+                className="share-item"
+                onClick={() => {
+                  const err = onShare(r);
+                  setError(err ?? '');
+                  if (!err) setSharing(false);
+                }}
+              >
+                ▤ {findRecord(r)?.title}
+              </button>
+            ))}
         </div>
       )}
       <form
@@ -130,6 +165,16 @@ export function ChatPanel({
               <option key={x.name}>{x.name}</option>
             ))}
           </select>
+        )}
+        {onShare && (
+          <button
+            type="button"
+            className={sharing ? 'share-btn on' : 'share-btn'}
+            title="찾은 기록을 파트너에게 넘긴다"
+            onClick={() => setSharing(!sharing)}
+          >
+            ▤
+          </button>
         )}
         <input
           ref={inputRef}

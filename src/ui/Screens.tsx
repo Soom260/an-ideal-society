@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { PART_NAMES, type Character, type PlayerState, type Slot, type TeamState } from '../game/types';
-import { ENDINGS, EXP, findEnding, GRADE_EXP, img, MAX_GRADE, PLACES } from '../game/content';
+import { ENDINGS, STATS, EXP, findEnding, GRADE_EXP, img, MAX_GRADE, PLACES } from '../game/content';
 import { Sprite } from './Sprite';
 import { play, type Sfx } from './sound';
 
@@ -303,6 +303,18 @@ export function GrowthPanel({ player }: { player: PlayerState }) {
           {max ? '최고 등급이다.' : `다음 등급까지 ${to - exp}`} · (임시) 새 장소 +{EXP.newPlace} · 활동 +{EXP.activity} · 정보 발견 +
           {EXP.record}
         </p>
+        <div className="stats">
+          {STATS.map((st) => {
+            const v = player.flags?.[st.flag] ?? 0;
+            return (
+              <div key={st.flag} className={`stat stat-${st.flag}`}>
+                <span className="stat-label">{st.label}</span>
+                <SegBar value={Math.min(v, st.max)} total={st.max} className="stat-bar" />
+                <span className="stat-num">{v}</span>
+              </div>
+            );
+          })}
+        </div>
         <ol className="growth-steps">
           {unlocks.map(({ g, floors }) => (
             <li key={g} className={g <= grade ? 'got' : ''}>

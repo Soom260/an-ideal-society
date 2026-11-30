@@ -1,4 +1,4 @@
-import { canEnter, check, EVENTS, EXP, findActivity, findPlace, gradeFor, LAST_DAY, pickEnding } from './content';
+import { canEnter, check, EVENTS, EXP, findActivity, findPlace, findRecord, gradeFor, LAST_DAY, pickEnding } from './content';
 import type { Action, Flags, LogLine, Part, PlayerState, Slot, TeamState } from './types';
 
 export class GameError extends Error {}
@@ -153,14 +153,14 @@ export function apply(state: TeamState, action: Action): TeamState {
       const partner = state.players[other(action.slot)];
       const sharedNow = act.choice.shared && samePlace(state) && partner?.pending === act.id;
 
-      const applyTo = (pl: PlayerState, label: string, script: string[]) => {
-        let x = log({ ...pl, pending: null }, state, 'choice', label, pl.place!);
+      const applyTo = (pl: PlayerState, label: string, script: string[], set?: Record<string, number>) => {
+        let x = log({ ...pl, pending: null, flags: addFlags(pl.flags, set) }, state, 'choice', label, pl.place!);
         for (const line of script) x = log(x, state, 'script', line, pl.place!);
         return x;
       };
 
       if (!sharedNow) {
-        const next = withPlayer(state, applyTo(p, option.label, option.script));
+        const next = withPlayer(state, applyTo(p, option.label, option.script, option.set));
         return { ...next, flags: addFlags(state.flags, option.set) };
       }
 
@@ -174,15 +174,57 @@ export function apply(state: TeamState, action: Action): TeamState {
       const mineOpt = option;
       const theirOpt = act.choice.options.find((o) => o.id === other_)!;
       if (mineOpt.id === theirOpt.id) {
-        next = withPlayer(next, applyTo(p, `${mineOpt.label} (함께)`, mineOpt.script));
-        next = withPlayer(next, applyTo(partner!, `${mineOpt.label} (함께)`, mineOpt.script));
+        next = withPlayer(next, applyTo(p, `${mineOpt.label} (함께)`, mineOpt.script, mineOpt.set));
+        next = withPlayer(next, applyTo(partner!, `${mineOpt.label} (함께)`, mineOpt.script, mineOpt.set));
         next.flags = addFlags(state.flags, mineOpt.set);
       } else {
         const split = act.choice.split ?? { script: ['의견이 갈렸다.'] };
-        next = withPlayer(next, applyTo(p, `${mineOpt.label} (파트너는 ${theirOpt.label})`, split.script));
-        next = withPlayer(next, applyTo(partner!, `${theirOpt.label} (파트너는 ${mineOpt.label})`, split.script));
+        next = withPlayer(next, applyTo(p, `${mineOpt.label} (파트너는 ${theirOpt.label})`, split.script, split.set));
+        next = withPlayer(next, applyTo(partner!, `${theirOpt.label} (파트너는 ${mineOpt.label})`, split.script, split.set));
         next.flags = addFlags(state.flags, split.set);
       }
+      return next;
+    }
+
+    case 'shareRecord': {
+      // 대화(같은 장소)나 무전(떨어져 있을 때)으로 내가 찾은 기록을 파트너에게 넘긴다
+      const p = need(state, action.slot);
+      const partner = state.players[other(action.slot)];
+      if (!partner) throw new GameError('파트너가 없습니다.');
+      if (!p.records.includes(action.record)) throw new GameError('내가 찾은 기록만 전할 수 있습니다.');
+      if (p.sent?.includes(action.record)) throw new GameError('이미 전한 기록입니다.');
+      const kind = samePlace(state) ? 'talk' : 'radio';
+      if (kind === 'radio' && state.phase === 'choose') throw new GameError('조사 중이거나 밤에만 무전으로 전할 수 있습니다.');
+      const title = findRecord(action.record)?.title ?? '기록';
+      let next: TeamState = {
+        ...state,
+        messages: [
+          ...state.messages,
+          {
+            id: action.id,
+            from: action.slot,
+            kind,
+            text: `[기록 전달] ${title}`,
+            record: action.record,
+            day: state.day,
+            part: state.part,
+            ...(state.phase === 'night' ? { night: true } : {}),
+            at: action.at,
+          },
+        ],
+        // 엔딩·활동 조건에 쓸 수 있게: shared:<기록 id>
+        flags: addFlags(state.flags, { [`shared:${action.record}`]: 1 }),
+      };
+      next = withPlayer(next, log({ ...p, sent: [...(p.sent ?? []), action.record] }, state, 'system', `${partner.character.name}에게 「${title}」을(를) 전했다.`));
+      next = withPlayer(
+        next,
+        log(
+          { ...partner, received: [...(partner.received ?? []), action.record] },
+          state,
+          'system',
+          `${p.character.name}에게서 「${title}」을(를) 전해 들었다.`,
+        ),
+      );
       return next;
     }
 

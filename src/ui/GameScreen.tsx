@@ -578,6 +578,11 @@ export function GameScreen({
                   state={state}
                   me={me}
                   kind={comm}
+                  onShare={(record) => {
+                    const err = dispatch({ type: 'shareRecord', slot: me, record, id: crypto.randomUUID(), at: Date.now() });
+                    play(err ? 'denied' : 'record');
+                    return err;
+                  }}
                   onSend={(kind, text, expression) => {
                     const err = dispatch({ type: 'say', slot: me, kind, text, expression, id: crypto.randomUUID(), at: Date.now() });
                     play(err ? 'denied' : kind === 'radio' ? 'radioSend' : 'talk');

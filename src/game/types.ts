@@ -58,6 +58,12 @@ export interface PlayerState {
   done?: string[];
   /** 고르기를 기다리는 선택지가 달린 활동 */
   pending?: string | null;
+  /** 내 루트 수치 (내가 고른 것만 쌓인다. 홈에서 막대로 보인다) */
+  flags?: Flags;
+  /** 파트너에게 전해 받은 기록 id */
+  received?: string[];
+  /** 내가 파트너에게 전한 기록 id */
+  sent?: string[];
   /** 이번 파트를 마쳤는지 */
   partDone: boolean;
   log: LogLine[];
@@ -84,6 +90,8 @@ export interface Message {
   part: Part;
   /** 밤(개인실)에 보낸 무전 */
   night?: boolean;
+  /** 기록을 전달한 메시지면 그 기록 id */
+  record?: string;
   at: number;
 }
 
@@ -113,4 +121,5 @@ export type Action =
   | { type: 'say'; slot: Slot; kind: 'talk' | 'radio'; text: string; expression?: string; id: string; at: number }
   | { type: 'endPart'; slot: Slot }
   | { type: 'sleep'; slot: Slot; asleep: boolean }
-  | { type: 'choose'; slot: Slot; option: string };
+  | { type: 'choose'; slot: Slot; option: string }
+  | { type: 'shareRecord'; slot: Slot; record: string; id: string; at: number };

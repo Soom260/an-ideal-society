@@ -1899,3 +1899,73 @@ h1 {
   gap: 8px;
   justify-content: flex-end;
 }
+
+/* ── 개인 루트 수치 ── */
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 2px 0 8px;
+}
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.stat-label {
+  color: var(--n3);
+  min-width: 28px;
+}
+.stat-bar i {
+  width: 10px;
+  height: 10px;
+}
+.stat-doubt .stat-bar i.on,
+.stat-defy .stat-bar i.on {
+  background: var(--r1);
+}
+.stat-obey .stat-bar i.on {
+  background: var(--n1);
+}
+.stat-num {
+  color: var(--muted);
+}
+
+/* ── 정보 전달 ── */
+.record-card {
+  display: block;
+  border-left: 3px solid var(--r1);
+  padding-left: 6px;
+}
+.record-card b {
+  font-size: 11px;
+  color: var(--r1);
+}
+.share-btn {
+  padding: 0 10px;
+}
+.share-btn.on {
+  border-color: var(--r1);
+}
+.share-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 8px 6px;
+  padding: 6px 8px;
+  border: 2px solid var(--r1);
+  background: var(--v0);
+}
+.share-item {
+  text-align: left;
+}
+.note-record small b {
+  color: var(--v0);
+}
+.note-record.st-kept small b {
+  color: var(--r1);
+}
+.note-record.st-received {
+  background: var(--n2);
+}

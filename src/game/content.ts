@@ -374,6 +374,13 @@ export interface Ending {
   text: string[];
   when?: Cond;
 }
+/** 홈에 막대로 보여 줄 개인 루트 수치 (임시). max는 막대 끝 값 */
+export const STATS: { flag: string; label: string; max: number }[] = [
+  { flag: 'doubt', label: '의심', max: 5 },
+  { flag: 'defy', label: '균열', max: 5 },
+  { flag: 'obey', label: '순응', max: 5 },
+];
+
 /** 이날 밤 둘 다 잠들면 엔딩 (임시) */
 export const LAST_DAY = 3;
 export const ENDINGS: Ending[] = [
