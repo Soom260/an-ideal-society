@@ -1,4 +1,5 @@
 import { canEnter, check, EVENTS, EXP, findActivity, findPlace, findRecord, gradeFor, LAST_DAY, pickEnding } from './content';
+import { MISSIONS, resolveTurn, startBattle } from './battle';
 import type { Action, Flags, LogLine, Part, PlayerState, Slot, TeamState } from './types';
 
 export class GameError extends Error {}
@@ -14,7 +15,7 @@ export function other(slot: Slot): Slot {
 export function samePlace(state: TeamState): boolean {
   const a = state.players.A;
   const b = state.players.B;
-  return state.phase === 'act' && !!a?.place && a.place === b?.place;
+  return (state.phase === 'act' || state.phase === 'battle') && !!a?.place && a.place === b?.place;
 }
 
 /** 이 슬롯이 지금 말 걸기(같은 공간)인지 무전기인지 */
@@ -119,6 +120,7 @@ export function apply(state: TeamState, action: Action): TeamState {
       const act = findActivity(p.place!, action.activity);
       if (!act) throw new GameError('이 장소에서 할 수 없는 활동입니다.');
       if (!activityOpen(state, act.requires)) throw new GameError('아직 할 수 없는 활동입니다.');
+      if (act.battle && !samePlace(state)) throw new GameError('작전은 파트너와 같은 장소에 있을 때만 시작할 수 있습니다.');
       let me: PlayerState = gain({ ...p, activity: act.id, done: [...(p.done ?? []), act.id] }, state, EXP.activity);
       for (const line of act.script) me = log(me, state, 'script', line, p.place!);
       let firedEvents = state.firedEvents;
@@ -129,6 +131,11 @@ export function apply(state: TeamState, action: Action): TeamState {
         firedEvents = [...firedEvents, ev.id];
       }
       let next: TeamState = { ...withPlayer(state, me), firedEvents };
+      if (act.battle) {
+        const partner = next.players[other(action.slot)]!;
+        next = withPlayer(next, { ...partner, done: [...(partner.done ?? []), act.id] });
+        return { ...next, phase: 'battle', battle: startBattle(act.battle) };
+      }
       if (act.choice) {
         next = withPlayer(next, { ...me, pending: act.id });
         // 같이 있으면 함께 고르는 선택지는 파트너에게도 뜬다
@@ -182,6 +189,37 @@ export function apply(state: TeamState, action: Action): TeamState {
         next = withPlayer(next, applyTo(p, `${mineOpt.label} (파트너는 ${theirOpt.label})`, split.script, split.set));
         next = withPlayer(next, applyTo(partner!, `${theirOpt.label} (파트너는 ${mineOpt.label})`, split.script, split.set));
         next.flags = addFlags(state.flags, split.set);
+      }
+      return next;
+    }
+
+    case 'battlePick': {
+      const b = state.battle;
+      if (state.phase !== 'battle' || !b) throw new GameError('전투 중이 아닙니다.');
+      if (b.result) throw new GameError('전투가 끝났습니다.');
+      if (b.hp[action.slot] <= 0) throw new GameError('쓰러져서 행동할 수 없습니다.');
+      if (b.picks[action.slot]) throw new GameError('이번 턴 행동은 이미 정했습니다.');
+      if (action.action === 'attack' && !b.enemies.some((e) => e.key === action.target && e.hp > 0))
+        throw new GameError('공격할 적을 고르세요.');
+      const picks = { ...b.picks, [action.slot]: { action: action.action, target: action.target } };
+      const waiting = (['A', 'B'] as Slot[]).some((s) => b.hp[s] > 0 && !picks[s]);
+      const names = { A: state.players.A?.character.name ?? 'A', B: state.players.B?.character.name ?? 'B' };
+      return { ...state, battle: waiting ? { ...b, picks } : resolveTurn({ ...b, picks }, names) };
+    }
+
+    case 'endBattle': {
+      const b = state.battle;
+      if (state.phase !== 'battle' || !b?.result) throw new GameError('전투가 아직 끝나지 않았습니다.');
+      const m = MISSIONS[b.mission];
+      const out = b.result === 'win' ? m.win : m.lose;
+      const set = Object.fromEntries(Object.entries(out.set ?? {}).map(([k, v]) => [`${k}:${m.id}`, v]));
+      let next: TeamState = { ...state, phase: 'act', battle: undefined, flags: addFlags(state.flags, set) };
+      for (const s of ['A', 'B'] as Slot[]) {
+        let pl = next.players[s];
+        if (!pl) continue;
+        pl = log(pl, state, 'event', `[작전] ${m.name} — ${b.result === 'win' ? '성공' : '실패'}. ${out.text}`, pl.place ?? undefined);
+        if (b.result === 'win') pl = gain(pl, state, EXP.record);
+        next = withPlayer(next, pl);
       }
       return next;
     }

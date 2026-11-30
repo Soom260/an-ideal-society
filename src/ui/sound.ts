@@ -21,7 +21,9 @@ export type Sfx =
   | 'record'
   | 'sleep'
   | 'wake'
-  | 'page';
+  | 'page'
+  | 'hit'
+  | 'cutin';
 
 const KEY = 'ias:sound2';
 /** 전체 크기 */
@@ -229,6 +231,19 @@ export function play(name: Sfx) {
       break;
     case 'confirm':
       chunk(c);
+      break;
+    case 'hit':
+      // 둔탁한 타격
+      noise(c, 0.08, 0, 0.5, 900);
+      thump(c, 150, 45, 0.16, 0, 0.55);
+      tick(c, 500, 0.02, 0.35, 0.03);
+      break;
+    case 'cutin':
+      // 장전 → 휙 → 쾅
+      chunk(c, 0, 1.1);
+      swish(c, 0.28, 400, 2400, 0.12, 0.3);
+      thump(c, 120, 40, 0.3, 0.38, 0.6);
+      noise(c, 0.18, 0.38, 0.45, 700);
       break;
     case 'denied':
       thump(c, 85, 60, 0.09, 0, 0.4);

@@ -38,6 +38,8 @@ export interface Activity {
   requires?: Cond;
   /** 활동 끝에 나오는 선택지 */
   choice?: Choice;
+  /** 이 활동을 하면 시작되는 작전(전투) id. 파트너와 같은 장소에 있어야 한다 */
+  battle?: string;
 }
 
 export type Area = '본청' | '외부';
@@ -278,7 +280,13 @@ export const PLACES: Place[] = [
     floor: { rect: [133, 177, 119, 13], label: [268, 178] },
     image: img('engine'),
     activities: [
-      { id: 'engine-check', label: '설비 점검', script: ['(임시) 낡은 계기판의 바늘이 떨렸다.'] }
+      { id: 'engine-check', label: '설비 점검', script: ['(임시) 낡은 계기판의 바늘이 떨렸다.'] },
+      {
+        id: 'engine-noise',
+        label: '수상한 소리 확인하기',
+        script: ['(임시) 배관 뒤에서 금속 긁히는 소리가 났다.'],
+        battle: 'test-op',
+      }
     ],
   },
   {

@@ -1,3 +1,5 @@
+import type { ActionKind, BattleState } from './battle';
+
 export type Slot = 'A' | 'B';
 
 /** 하루 3분할: 0 오전, 1 점심, 2 저녁 */
@@ -8,7 +10,7 @@ export const PART_NAMES = ['오전', '점심', '저녁'] as const;
  * 파트 안의 단계. choose: 장소 고르는 중, act: 장소에서 활동·대화,
  * night: 저녁 일정이 끝나고 각자 개인실 (무전만, 둘 다 잠들면 다음 날)
  */
-export type Phase = 'choose' | 'act' | 'night' | 'ending';
+export type Phase = 'choose' | 'act' | 'night' | 'ending' | 'battle';
 
 /** 루트 값: 선택지가 더해 가는 숫자들. 엔딩 판정에 쓴다 */
 export type Flags = Record<string, number>;
@@ -110,6 +112,8 @@ export interface TeamState {
   shared?: Record<string, Partial<Record<Slot, string>>>;
   /** 정해진 엔딩 id */
   ending?: string;
+  /** 진행 중인 전투 */
+  battle?: BattleState;
   version: number;
 }
 
@@ -122,4 +126,6 @@ export type Action =
   | { type: 'endPart'; slot: Slot }
   | { type: 'sleep'; slot: Slot; asleep: boolean }
   | { type: 'choose'; slot: Slot; option: string }
+  | { type: 'battlePick'; slot: Slot; action: ActionKind; target?: string }
+  | { type: 'endBattle'; slot: Slot }
   | { type: 'shareRecord'; slot: Slot; record: string; id: string; at: number };

@@ -1969,3 +1969,319 @@ h1 {
 .note-record.st-received {
   background: var(--n2);
 }
+
+/* ── 전투 ── */
+.turn-tag {
+  font-size: 11px;
+  background: var(--r1);
+  color: var(--n4);
+  padding: 0 6px;
+  letter-spacing: 0.08em;
+}
+.battle {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--v0);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px;
+}
+.battle-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  filter: brightness(0.45) saturate(0.6);
+}
+.battle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(26, 21, 23, 0.25) 0 1px, transparent 1px 3px);
+}
+.battle > :not(.battle-bg) {
+  position: relative;
+  z-index: 1;
+}
+.battle-enemies {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 40px;
+  flex: 1;
+}
+.enemy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: 2px dashed transparent;
+  padding: 6px 10px 8px;
+  color: var(--text);
+  position: relative;
+}
+.enemy:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.enemy:not(:disabled):hover {
+  border-color: var(--u2);
+}
+.enemy.targeted {
+  border-color: var(--r1);
+  background: rgba(156, 90, 85, 0.12);
+}
+.enemy.dead {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+.enemy-art,
+.member-art {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  min-height: 72px;
+}
+.enemy-name {
+  font-size: 12px;
+  background: var(--v0);
+  padding: 0 6px;
+}
+.hp-bar i {
+  width: 5px;
+}
+.enemy-hp i.on {
+  background: var(--r1);
+}
+.intent {
+  font-size: 11px;
+  padding: 1px 6px;
+  border: 2px solid var(--u2);
+  background: var(--v0);
+  white-space: nowrap;
+}
+.intent::before {
+  content: '! ';
+  color: var(--r1);
+}
+.intent.heavy {
+  border-color: var(--r1);
+  color: var(--n4);
+  animation: blink 1s steps(2) infinite;
+}
+.intent.guard {
+  border-color: var(--n0);
+  color: var(--n1);
+}
+.intent.guard::before {
+  content: '■ ';
+  color: var(--n1);
+}
+.aim {
+  font-size: 11px;
+  color: var(--r1);
+}
+.dmg {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  font-size: 18px;
+  font-weight: bold;
+  color: var(--n4);
+  text-shadow: 2px 2px 0 var(--r1);
+  animation: dmg-pop 1.2s steps(6) forwards;
+  pointer-events: none;
+}
+@keyframes dmg-pop {
+  0% {
+    transform: translate(-50%, 6px);
+    opacity: 1;
+  }
+  70% {
+    transform: translate(-50%, -14px);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -18px);
+    opacity: 0;
+  }
+}
+.battle-party {
+  display: flex;
+  gap: 10px;
+}
+.member {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: rgba(26, 21, 23, 0.85);
+  border: 2px solid var(--u1);
+  padding: 4px 8px;
+}
+.member.me {
+  border-color: var(--n1);
+}
+.member.down {
+  opacity: 0.5;
+}
+.member b {
+  display: block;
+  font-size: 13px;
+}
+.member small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+.member .member-art {
+  min-height: 0;
+}
+.dialogue.mode-battle .win-title {
+  background: linear-gradient(90deg, #5a3a3a, var(--u0));
+}
+.battle-panel {
+  display: grid;
+  grid-template-columns: 1fr 260px;
+  gap: 12px;
+  padding: 10px 12px;
+}
+.act-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.act {
+  text-align: left;
+  background: var(--v2);
+  border: 2px solid var(--u1);
+  padding: 4px 8px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 4px;
+  color: var(--text);
+}
+.act small {
+  grid-column: 2;
+  font-size: 11px;
+  color: var(--muted);
+}
+.act:hover {
+  border-color: var(--n3);
+}
+.act.on {
+  border-color: var(--r1);
+  background: var(--v3);
+}
+.act-confirm {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.small {
+  font-size: 11px;
+}
+.battle-result b {
+  font-size: 18px;
+}
+.battle-result b.res-win {
+  color: var(--n4);
+}
+.battle-result b.res-lose {
+  color: var(--r1);
+}
+.battle-log {
+  font-size: 12px;
+  border-left: 2px solid var(--u1);
+  padding-left: 10px;
+}
+.battle-log ul {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+.battle-log li.combo {
+  color: var(--r1);
+  font-weight: bold;
+}
+.combo-list li {
+  color: var(--muted);
+  font-size: 11px;
+}
+.combo-list b {
+  color: var(--n3);
+}
+.cutin {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgba(26, 21, 23, 0.55);
+  cursor: pointer;
+}
+.cutin-band {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 14px 0;
+  background: repeating-linear-gradient(-45deg, var(--r1) 0 6px, #8a4e4a 6px 12px);
+  border-top: 4px solid var(--n4);
+  border-bottom: 4px solid var(--n4);
+  animation: cutin-slide 1.5s steps(8) forwards;
+}
+@keyframes cutin-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  20%,
+  80% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+.cutin-people {
+  display: flex;
+  gap: 8px;
+}
+.cutin-text {
+  display: flex;
+  flex-direction: column;
+  color: var(--n4);
+}
+.cutin-text span {
+  font-size: 12px;
+  letter-spacing: 0.3em;
+}
+.cutin-text b {
+  font-size: 28px;
+  text-shadow: 3px 3px 0 var(--v0);
+}
+@media (max-width: 720px) {
+  .battle-panel {
+    grid-template-columns: 1fr;
+  }
+  .battle-log {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .battle-enemies {
+    gap: 12px;
+  }
+  .battle {
+    aspect-ratio: auto;
+    min-height: 300px;
+  }
+}

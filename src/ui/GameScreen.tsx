@@ -10,6 +10,7 @@ import { isReceiving, radioNoise, CHANNEL, SceneStatic } from './radio';
 import { Win } from './Win';
 import { play } from './sound';
 import { ArchiveMini, ArchiveView } from './Archive';
+import { BattleView } from './Battle';
 import { dayLabel, EndingView, GrowthPanel, HomeView, NIGHT_CLOCK, PART_CLOCK, RoomView, Transition, type TransitionInfo } from './Screens';
 
 /** 초상: 올린 스탠딩(표정)이 있으면 그것, 없으면 SD 도트 */
@@ -296,6 +297,10 @@ export function GameScreen({
           </div>
         )}
 
+        {state.phase === 'battle' && state.battle ? (
+          <BattleView state={state} me={me} run={run} />
+        ) : (
+        <>
         {night ? (
           <Win title="room.view" className="view">
             <RoomView
@@ -498,6 +503,8 @@ export function GameScreen({
             </div>
           )}
         </Win>
+        )}
+        </>
         )}
       </div>
 
