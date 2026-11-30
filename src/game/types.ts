@@ -114,6 +114,10 @@ export interface TeamState {
   firedEvents: string[];
   /** 루트 값 (팀 공용) */
   flags?: Flags;
+  /** 신뢰가 이미 오른 파트 ("일차:파트" 또는 "일차:n"=밤) */
+  trustParts?: string[];
+  /** 밤 화제에 둘 다 답한 날 */
+  topicDays?: number[];
   /** 둘이 함께 고르는 선택지에서 각자 고른 것. 활동 id → 슬롯 → 선택지 id */
   shared?: Record<string, Partial<Record<Slot, string>>>;
   /** 정해진 엔딩 id */

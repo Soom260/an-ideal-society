@@ -230,3 +230,23 @@ describe('선택지·루트·엔딩', () => {
     expect(pickEnding({ defy: 1, doubt: 2 }).id).toBe('defy');
   });
 });
+
+describe('대화 촉진', () => {
+  it('한 파트에 둘이 주고받으면 신뢰가 한 번 오른다', () => {
+    let s = run(team(), { type: 'choosePlace', slot: 'A', place: 'mess' }, { type: 'choosePlace', slot: 'B', place: 'mess' });
+    s = run(s, say('A', 'talk'), say('A', 'talk'));
+    expect(s.flags?.trust ?? 0).toBe(0);
+    s = run(s, say('B', 'talk'), say('A', 'talk'), say('B', 'talk'));
+    expect(s.flags?.trust).toBe(1);
+  });
+
+  it('밤에 둘 다 무전하면 화제 보상', () => {
+    const night = { ...team(), phase: 'night' as const };
+    let s = run(night, say('A', 'radio'));
+    expect(s.players.A?.exp ?? 0).toBe(0);
+    s = run(s, say('B', 'radio'), say('A', 'radio'));
+    expect(s.players.A?.exp).toBe(15);
+    expect(s.players.B?.exp).toBe(15);
+    expect(s.flags?.trust).toBe(1);
+  });
+});

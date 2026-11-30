@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { PART_NAMES, type Character, type PlayerState, type Slot, type TeamState } from '../game/types';
-import { ENDINGS, STATS, EXP, findEnding, GRADE_EXP, img, MAX_GRADE, PLACES } from '../game/content';
+import { ENDINGS, STATS, EXP, findEnding, GRADE_EXP, img, MAX_GRADE, PLACES, TRUST } from '../game/content';
 import { Sprite } from './Sprite';
 import { play, type Sfx } from './sound';
 
@@ -271,7 +271,7 @@ export function RoomView({
 }
 
 /** 홈 아래: 열람 권한 등급과 경험치 현황 */
-export function GrowthPanel({ player }: { player: PlayerState }) {
+export function GrowthPanel({ player, teamFlags }: { player: PlayerState; teamFlags?: Record<string, number> }) {
   const exp = player.exp ?? 0;
   const grade = player.grade ?? 1;
   const max = grade >= MAX_GRADE;
@@ -301,9 +301,14 @@ export function GrowthPanel({ player }: { player: PlayerState }) {
         </div>
         <p className="muted small">
           {max ? '최고 등급이다.' : `다음 등급까지 ${to - exp}`} · (임시) 새 장소 +{EXP.newPlace} · 활동 +{EXP.activity} · 정보 발견 +
-          {EXP.record}
+          {EXP.record} · 밤 화제 +{EXP.topic} · 신뢰는 한 파트에 서로 말을 주고받으면 +1
         </p>
         <div className="stats">
+          <div className="stat stat-trust">
+            <span className="stat-label">{TRUST.label}</span>
+            <SegBar value={Math.min(teamFlags?.[TRUST.flag] ?? 0, TRUST.max)} total={TRUST.max} className="stat-bar" />
+            <span className="stat-num">{teamFlags?.[TRUST.flag] ?? 0}</span>
+          </div>
           {STATS.map((st) => {
             const v = player.flags?.[st.flag] ?? 0;
             return (

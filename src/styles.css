@@ -2431,3 +2431,25 @@ h1 {
   border-color: var(--u3);
   color: var(--u3);
 }
+
+/* 밤 화제 카드, 신뢰 막대 */
+.topic-card {
+  margin: 0 8px 6px;
+  padding: 6px 10px;
+  border: 2px solid var(--r1);
+  background: var(--v0);
+}
+.topic-card p {
+  margin: 0 0 2px;
+  color: var(--n4);
+}
+.topic-card small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.topic-card.done {
+  border-color: var(--u2);
+}
+.stat-trust .seg-bar i.on {
+  background: var(--n1);
+}

@@ -409,6 +409,18 @@ export const STATS: { flag: string; label: string; max: number }[] = [
   { flag: 'obey', label: '순응', max: 5 },
 ];
 
+/** 팀 공용 신뢰도: 한 파트(밤 포함)에 둘이 서로 말을 주고받으면 +1. 루트 값 'trust' */
+export const TRUST = { flag: 'trust', label: '신뢰', max: 10 };
+
+/** 밤 화제 카드 (임시). 날짜 순서대로 돌아간다. 둘 다 그 밤에 무전을 하면 보상 */
+export const NIGHT_TOPICS = [
+  '(임시) 오늘 본 것 중 가장 이상했던 것은?',
+  '(임시) 본청에 오기 전, 가장 좋아했던 장소는?',
+  '(임시) 파트너에게 아직 말하지 않은 것이 하나 있다면?',
+  '(임시) 내일 이 건물에서 사라진다면, 누가 알아챌까?',
+];
+export const nightTopic = (day: number) => NIGHT_TOPICS[(day - 1) % NIGHT_TOPICS.length];
+
 /** 이날 밤 둘 다 잠들면 엔딩 (임시) */
 export const LAST_DAY = 3;
 export const ENDINGS: Ending[] = [
@@ -465,7 +477,7 @@ export const REGIONS: Region[] = [
 /** 경험치와 등급 (임시 수치). GRADE_EXP[n] = n등급이 되는 데 필요한 누적 경험치 */
 export const GRADE_EXP = [0, 0, 60, 160, 320];
 export const MAX_GRADE = GRADE_EXP.length - 1;
-export const EXP = { newPlace: 10, activity: 10, record: 30 };
+export const EXP = { newPlace: 10, activity: 10, record: 30, topic: 15 };
 export function gradeFor(exp: number): number {
   let g = 1;
   for (let i = 1; i <= MAX_GRADE; i++) if (exp >= GRADE_EXP[i]) g = i;

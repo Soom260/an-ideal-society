@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PART_NAMES, type Message, type Slot, type TeamState } from '../game/types';
 import { isReceiving, radioNoise, Waveform } from './radio';
 import { EXPRESSION_MARK, parseExpression } from '../game/expression';
-import { findRecord, recordParts } from '../game/content';
+import { findRecord, nightTopic, recordParts } from '../game/content';
 import { RecordText, sentPartsOf } from './RecordText';
 
 /**
@@ -67,6 +67,19 @@ export function ChatPanel({
       {kind === 'radio' && (
         <div className="wave-box">
           <Waveform live={live} />
+        </div>
+      )}
+      {kind === 'radio' && state.phase === 'night' && (
+        <div className={`topic-card ${state.topicDays?.includes(state.day) ? 'done' : ''}`}>
+          <span className="hud-label">TONIGHT // 오늘 밤의 화제</span>
+          <p>{nightTopic(state.day)}</p>
+          <small>
+            {state.topicDays?.includes(state.day)
+              ? '둘 다 답했다 · 경험치를 받았다'
+              : `둘 다 무전으로 한 마디씩 하면 경험치 · ${(['A', 'B'] as const)
+                  .map((s) => `${state.players[s]?.character.name ?? s} ${shown.some((m) => m.night && m.day === state.day && m.from === s) ? '✓' : '…'}`)
+                  .join(' · ')}`}
+          </small>
         </div>
       )}
       <div className="messages" ref={listRef}>

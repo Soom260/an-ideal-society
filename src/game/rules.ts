@@ -1,4 +1,4 @@
-import { canEnter, check, EVENTS, EXP, findActivity, findPlace, findRecord, gradeFor, LAST_DAY, pickEnding, recordParts } from './content';
+import { canEnter, check, EVENTS, EXP, findActivity, findPlace, findRecord, gradeFor, LAST_DAY, pickEnding, recordParts, TRUST } from './content';
 import { MISSIONS, resolveTurn, startBattle } from './battle';
 import type { Action, Flags, LogLine, Part, PlayerState, Slot, TeamState } from './types';
 
@@ -323,6 +323,29 @@ export function apply(state: TeamState, action: Action): TeamState {
       const partner = state.players[other(action.slot)];
       if (action.kind === 'talk' && firstThisPart && partner) {
         next = withPlayer(next, log(partner, state, 'system', `그때, ${p.character.name}이(가) 말을 건다.`));
+      }
+      if (!partner) return next;
+      // 이 파트(밤 포함)에 둘이 서로 한 마디 이상 주고받았는지
+      const night = state.phase === 'night';
+      const here = next.messages.filter((m) => m.day === state.day && (night ? m.night : !m.night && m.part === state.part));
+      const both = here.some((m) => m.from === 'A') && here.some((m) => m.from === 'B');
+      if (!both) return next;
+      // 신뢰: 파트마다 한 번
+      const key = `${state.day}:${night ? 'n' : state.part}`;
+      if (!next.trustParts?.includes(key) && (next.flags?.[TRUST.flag] ?? 0) < TRUST.max) {
+        next = { ...next, trustParts: [...(next.trustParts ?? []), key], flags: addFlags(next.flags, { [TRUST.flag]: 1 }) };
+        for (const s of ['A', 'B'] as Slot[]) {
+          const pl = next.players[s];
+          if (pl) next = withPlayer(next, log(pl, state, 'system', `서로 말을 주고받았다. 신뢰 +1`));
+        }
+      }
+      // 밤 화제: 둘 다 그 밤에 무전을 하면 경험치
+      if (night && !next.topicDays?.includes(state.day)) {
+        next = { ...next, topicDays: [...(next.topicDays ?? []), state.day] };
+        for (const s of ['A', 'B'] as Slot[]) {
+          const pl = next.players[s];
+          if (pl) next = withPlayer(next, gain(log(pl, state, 'system', `오늘 밤의 화제에 둘 다 답했다. 경험치 +${EXP.topic}`), state, EXP.topic));
+        }
       }
       return next;
     }

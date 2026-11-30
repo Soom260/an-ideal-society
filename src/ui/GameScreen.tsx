@@ -383,7 +383,7 @@ export function GameScreen({
 
         {isHome ? (
           <Win title="status.log" className="dialogue">
-            <GrowthPanel player={mine} />
+            <GrowthPanel player={mine} teamFlags={state.flags} />
           </Win>
         ) : (
         <Win
