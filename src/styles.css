@@ -2403,3 +2403,31 @@ h1 {
 .note-record.st-partial small b {
   color: var(--v0);
 }
+
+/* 선택지 옆 수치 표시 */
+.stat-tags {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+.stat-tag {
+  font-size: 10px;
+  padding: 0 5px;
+  border: 1px solid var(--u2);
+  color: var(--n3);
+  background: var(--v1);
+}
+.stat-tag.st-doubt {
+  border-color: var(--n0);
+  color: var(--n1);
+}
+.stat-tag.st-defy {
+  border-color: var(--r1);
+  color: var(--n4);
+  background: #3a2524;
+}
+.stat-tag.st-obey {
+  border-color: var(--u3);
+  color: var(--u3);
+}

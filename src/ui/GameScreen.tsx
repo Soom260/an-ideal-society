@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AREAS, findActivity, findPlace, type Area } from '../game/content';
+import { AREAS, findActivity, findPlace, STATS, type Area } from '../game/content';
 import { activityOpen, other, samePlace } from '../game/rules';
 import { PART_NAMES, type Action, type Character, type Slot, type TeamState } from '../game/types';
 import { CharacterEditor } from './CharacterEditor';
@@ -460,6 +460,7 @@ export function GameScreen({
                           onClick={() => run({ type: 'choose', slot: me, option: o.id })}
                         >
                           <span className="option-no">{i + 1}</span> {o.label}
+                          <StatTags set={o.set} />
                         </button>
                       ))}
                     </div>
@@ -467,6 +468,11 @@ export function GameScreen({
                       <p className="muted small">
                         {myPick ? '골랐다. ' : ''}
                         {partner?.character.name}: {theirPicked ? '골랐다' : '고르는 중'}
+                      </p>
+                    )}
+                    {sharedNow && pendingAct?.choice?.split?.set && (
+                      <p className="muted small">
+                        둘의 답이 엇갈리면 <StatTags set={pendingAct.choice.split.set} />
                       </p>
                     )}
                   </div>
@@ -624,5 +630,22 @@ export function GameScreen({
         )}
       </div>
     </div>
+  );
+}
+
+/** 선택지 옆에 오르내리는 개인 수치 표시 (의심 +1 등). STATS에 없는 루트 값은 숨긴다 */
+function StatTags({ set }: { set?: Record<string, number> }) {
+  if (!set) return null;
+  const tags = STATS.filter((st) => set[st.flag]);
+  if (!tags.length) return null;
+  return (
+    <span className="stat-tags">
+      {tags.map((st) => (
+        <span key={st.flag} className={`stat-tag st-${st.flag}`}>
+          {st.label} {set[st.flag] > 0 ? '+' : ''}
+          {set[st.flag]}
+        </span>
+      ))}
+    </span>
   );
 }
