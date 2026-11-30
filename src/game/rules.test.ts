@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { apply, GameError, newTeam } from './rules';
-import { gradeFor } from './content';
+import { gradeFor, LAST_DAY, pickEnding } from './content';
 import type { Action, Character, TeamState } from './types';
 
 const char = (name: string): Character => ({ name, sd: { hairStyle: 0, hairColor: 0, skin: 0, outfit: 0 }, expressions: [] });
@@ -137,13 +137,60 @@ describe('이벤트와 정보 비대칭', () => {
     expect(s.players.B!.records).toEqual([]);
   });
 
-  it('활동은 파트당 한 번', () => {
-    const s = run(
+  it('한 장소에서 활동 여러 개, 같은 활동은 파트당 한 번', () => {
+    let s = run(
       team(),
       { type: 'choosePlace', slot: 'A', place: 'training' },
       { type: 'choosePlace', slot: 'B', place: 'store' },
       { type: 'doActivity', slot: 'A', activity: 'training-shoot' },
+      { type: 'doActivity', slot: 'A', activity: 'training-body' },
     );
-    expect(() => apply(s, { type: 'doActivity', slot: 'A', activity: 'training-body' })).toThrow(GameError);
+    expect(s.players.A?.done).toEqual(['training-shoot', 'training-body']);
+    expect(() => apply(s, { type: 'doActivity', slot: 'A', activity: 'training-shoot' })).toThrow(GameError);
+    s = apply(s, { type: 'endPart', slot: 'A' });
+    expect(s.players.A?.partDone).toBe(true);
+  });
+});
+
+describe('선택지·루트·엔딩', () => {
+  const both = (place: string) => run(team(), { type: 'choosePlace', slot: 'A', place }, { type: 'choosePlace', slot: 'B', place });
+
+  it('혼자 고르는 선택지는 루트 값을 더하고, 고르기 전엔 다른 걸 못 한다', () => {
+    let s = apply(both('mess'), { type: 'doActivity', slot: 'A', activity: 'mess-listen' });
+    expect(s.players.A?.pending).toBe('mess-listen');
+    expect(s.players.B?.pending ?? null).toBeNull();
+    expect(() => apply(s, { type: 'doActivity', slot: 'A', activity: 'mess-eat' })).toThrow(GameError);
+    expect(() => apply(s, { type: 'endPart', slot: 'A' })).toThrow(GameError);
+    s = apply(s, { type: 'choose', slot: 'A', option: 'ignore' });
+    expect(s.flags).toEqual({ doubt: 1 });
+    expect(s.players.A?.pending).toBeNull();
+  });
+
+  it('루트 조건이 맞아야 열리는 활동', () => {
+    const s = both('lobby');
+    expect(() => apply(s, { type: 'doActivity', slot: 'A', activity: 'lobby-board' })).toThrow(GameError);
+    expect(apply({ ...s, flags: { doubt: 1 } }, { type: 'doActivity', slot: 'A', activity: 'lobby-board' }).players.A?.pending).toBe('lobby-board');
+  });
+
+  it('함께 고르는 선택지: 같으면 그대로, 다르면 갈린 결과', () => {
+    let s = apply(both('training'), { type: 'doActivity', slot: 'A', activity: 'training-order' });
+    expect(s.players.B?.pending).toBe('training-order');
+    const same = run(s, { type: 'choose', slot: 'A', option: 'refuse' }, { type: 'choose', slot: 'B', option: 'refuse' });
+    expect(same.flags).toEqual({ defy: 1 });
+    s = apply(s, { type: 'choose', slot: 'A', option: 'obey' });
+    expect(s.flags ?? {}).toEqual({});
+    s = apply(s, { type: 'choose', slot: 'B', option: 'refuse' });
+    expect(s.flags).toEqual({ doubt: 1 });
+    expect(s.players.A?.pending).toBeNull();
+    expect(s.players.B?.pending).toBeNull();
+  });
+
+  it('마지막 날 밤 둘 다 잠들면 루트에 따라 엔딩', () => {
+    const night = { ...team(), day: LAST_DAY, phase: 'night' as const, flags: { doubt: 2 } };
+    const s = run(night, { type: 'sleep', slot: 'A', asleep: true }, { type: 'sleep', slot: 'B', asleep: true });
+    expect(s.phase).toBe('ending');
+    expect(s.ending).toBe('doubt');
+    expect(pickEnding({})).toMatchObject({ id: 'normal' });
+    expect(pickEnding({ defy: 1, doubt: 2 }).id).toBe('defy');
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { PART_NAMES, type Character, type PlayerState, type Slot, type TeamState } from '../game/types';
-import { EXP, GRADE_EXP, img, MAX_GRADE, PLACES } from '../game/content';
+import { ENDINGS, EXP, findEnding, GRADE_EXP, img, MAX_GRADE, PLACES } from '../game/content';
 import { Sprite } from './Sprite';
 import { play, type Sfx } from './sound';
 
@@ -311,6 +311,66 @@ export function GrowthPanel({ player }: { player: PlayerState }) {
             </li>
           ))}
         </ol>
+      </div>
+    </div>
+  );
+}
+
+/** 엔딩 화면: 루트에 따라 정해진 엔딩과, 지금까지 고른 선택지 */
+export function EndingView({
+  state,
+  me,
+  onArchive,
+  onLogout,
+}: {
+  state: TeamState;
+  me: Slot;
+  onArchive: () => void;
+  onLogout: () => void;
+}) {
+  const ending = findEnding(state.ending);
+  const mine = state.players[me]!;
+  const partner = state.players[me === 'A' ? 'B' : 'A'];
+  const picks = mine.log.filter((l) => l.kind === 'choice');
+  const no = ENDINGS.findIndex((e) => e.id === ending?.id) + 1;
+  useEffect(() => {
+    play('day');
+  }, []);
+  return (
+    <div className="ending">
+      <div className="ending-box">
+        <span className="tr-tag">
+          ENDING {String(no).padStart(2, '0')} / {String(ENDINGS.length).padStart(2, '0')} · {mine.character.name} & {partner?.character.name}
+        </span>
+        <h1 className="ending-title">{ending?.title}</h1>
+        <div className="ending-text">
+          {ending?.text.map((t, i) => (
+            <p key={i} style={{ animationDelay: `${400 + i * 900}ms` }}>
+              {t}
+            </p>
+          ))}
+        </div>
+        {picks.length > 0 && (
+          <div className="ending-route">
+            <span className="hud-label">ROUTE · 내가 고른 것</span>
+            <ol>
+              {picks.map((l, i) => (
+                <li key={i}>
+                  <span>
+                    {dayLabel(l.day)} {PART_NAMES[l.part]}
+                  </span>{' '}
+                  {l.text}
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+        <div className="ending-buttons">
+          <button onClick={onArchive}>기록 열람</button>
+          <button className="primary" onClick={onLogout}>
+            접속 종료
+          </button>
+        </div>
       </div>
     </div>
   );

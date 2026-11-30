@@ -3,6 +3,30 @@
  * 장소 이름·배치와 문구는 전부 시스템 테스트용 임시다. 실제 내용은 스토리 설계가 정해지면 이 파일만 바꾸면 된다.
  */
 
+/** 루트 값 조건. 모두 맞아야 참. 예: [{ flag: 'doubt', min: 2 }] */
+export type Cond = { flag: string; min?: number; max?: number }[];
+
+export interface ChoiceOption {
+  id: string;
+  label: string;
+  /** 고른 뒤 나오는 문구 */
+  script: string[];
+  /** 루트 값에 더할 것. 예: { doubt: 1 } */
+  set?: Record<string, number>;
+}
+
+export interface Choice {
+  /** 선택지 앞에 나오는 상황 문구 */
+  prompt: string;
+  options: ChoiceOption[];
+  /**
+   * 둘이 함께 고르는 선택지. 같은 장소에 있을 때 둘 다 골라야 정해진다.
+   * 같은 걸 고르면 그 선택지대로, 다르면 split대로 된다. 떨어져 있으면 혼자 고른다.
+   */
+  shared?: boolean;
+  split?: { script: string[]; set?: Record<string, number> };
+}
+
 export interface Activity {
   id: string;
   label: string;
@@ -10,6 +34,10 @@ export interface Activity {
   script: string[];
   /** 이 활동에서 일어날 수 있는 이벤트 id */
   event?: string;
+  /** 이 조건이 맞을 때만 보이는 활동 (루트에 따라 열림) */
+  requires?: Cond;
+  /** 활동 끝에 나오는 선택지 */
+  choice?: Choice;
 }
 
 export type Area = '본청' | '외부';
@@ -145,7 +173,21 @@ export const PLACES: Place[] = [
     image: img('training'),
     activities: [
       { id: 'training-shoot', label: '사격 훈련', script: ['(임시) 표적을 향해 몇 발 쏘았다.'] },
-      { id: 'training-body', label: '체력 단련', script: ['(임시) 숨이 찰 때까지 달렸다.'] }
+      { id: 'training-body', label: '체력 단련', script: ['(임시) 숨이 찰 때까지 달렸다.'] },
+      {
+        id: 'training-order',
+        label: '교관 호출에 응하기',
+        script: ['(임시) 교관이 동료의 사물함을 뒤져 보고하라고 한다.'],
+        choice: {
+          prompt: '(임시) 둘이 함께 대답해야 한다.',
+          shared: true,
+          options: [
+            { id: 'obey', label: '따른다', script: ['(임시) 사물함 자물쇠가 힘없이 열렸다.'], set: { obey: 1 } },
+            { id: 'refuse', label: '거부한다', script: ['(임시) 교관의 눈이 가늘어졌다.'], set: { defy: 1 } },
+          ],
+          split: { script: ['(임시) 둘의 대답이 엇갈렸다. 교관이 둘을 번갈아 보았다.'], set: { doubt: 1 } },
+        },
+      }
     ],
   },
   {
@@ -158,7 +200,19 @@ export const PLACES: Place[] = [
     floor: { rect: [133, 121, 119, 13], label: [268, 122] },
     image: img('mess'),
     activities: [
-      { id: 'mess-eat', label: '배식 받기', script: ['(임시) 오늘도 같은 메뉴였다.'] }
+      { id: 'mess-eat', label: '배식 받기', script: ['(임시) 오늘도 같은 메뉴였다.'] },
+      {
+        id: 'mess-listen',
+        label: '구석 자리 대화 엿듣기',
+        script: ['(임시) 구석 자리에서 누군가 본청을 낮게 욕하고 있다.'],
+        choice: {
+          prompt: '(임시) 어떻게 할까?',
+          options: [
+            { id: 'report', label: '이름을 기억해 둔다', script: ['(임시) 얼굴과 이름을 머릿속에 적어 두었다.'], set: { obey: 1 } },
+            { id: 'ignore', label: '못 들은 척한다', script: ['(임시) 식판을 들고 조용히 자리를 떴다.'], set: { doubt: 1 } },
+          ],
+        },
+      }
     ],
   },
   {
@@ -171,7 +225,20 @@ export const PLACES: Place[] = [
     floor: { rect: [133, 135, 119, 13], label: [268, 136] },
     image: img('lobby'),
     activities: [
-      { id: 'lobby-look', label: '둘러보기', script: ['(임시) 오가는 사람들을 잠시 지켜보았다.'] }
+      { id: 'lobby-look', label: '둘러보기', script: ['(임시) 오가는 사람들을 잠시 지켜보았다.'] },
+      {
+        id: 'lobby-board',
+        label: '게시판 뒷면 확인하기',
+        requires: [{ flag: 'doubt', min: 1 }],
+        script: ['(임시) 게시판 뒤에 누군가 긁어 쓴 글씨가 있다.'],
+        choice: {
+          prompt: '(임시) 글씨를 어떻게 할까?',
+          options: [
+            { id: 'copy', label: '따라 적어 둔다', script: ['(임시) 손바닥에 글자를 옮겨 적었다.'], set: { doubt: 1 } },
+            { id: 'erase', label: '지운다', script: ['(임시) 소매로 글씨를 문질러 지웠다.'], set: { obey: 1 } },
+          ],
+        },
+      }
     ],
   },
   {
@@ -299,6 +366,53 @@ export const EVENTS: Record<string, GameEvent> = {
     },
   },
 };
+
+/** 엔딩. 위에서부터 조건이 맞는 첫 엔딩이 된다 (마지막은 조건 없는 기본 엔딩) */
+export interface Ending {
+  id: string;
+  title: string;
+  text: string[];
+  when?: Cond;
+}
+/** 이날 밤 둘 다 잠들면 엔딩 (임시) */
+export const LAST_DAY = 3;
+export const ENDINGS: Ending[] = [
+  {
+    id: 'defy',
+    title: '(임시) 이탈',
+    when: [
+      { flag: 'defy', min: 1 },
+      { flag: 'doubt', min: 2 },
+    ],
+    text: ['(임시) 둘은 본청의 명령을 거부했고, 의심은 확신이 되었다.', '(임시) 어느 새벽, 두 사람의 자리는 비어 있었다.'],
+  },
+  {
+    id: 'doubt',
+    title: '(임시) 균열',
+    when: [{ flag: 'doubt', min: 2 }],
+    text: ['(임시) 작은 의심들이 쌓여 금이 갔다.', '(임시) 아직 아무도 그 금을 보지 못했다.'],
+  },
+  {
+    id: 'obey',
+    title: '(임시) 모범 시민',
+    when: [{ flag: 'obey', min: 2 }],
+    text: ['(임시) 둘은 성실했고, 본청은 그 성실함을 기억했다.', '(임시) 다음 등급의 출입증이 책상 위에 놓여 있었다.'],
+  },
+  { id: 'normal', title: '(임시) 평범한 나날', text: ['(임시) 별일 없는 날들이 지나갔다.', '(임시) 그것이 이상사회의 평범함이었다.'] },
+];
+
+export function check(cond: Cond | undefined, flags: Record<string, number> = {}): boolean {
+  return (cond ?? []).every(({ flag, min, max }) => {
+    const v = flags[flag] ?? 0;
+    return (min === undefined || v >= min) && (max === undefined || v <= max);
+  });
+}
+export function pickEnding(flags: Record<string, number> = {}): Ending {
+  return ENDINGS.find((e) => check(e.when, flags)) ?? ENDINGS[ENDINGS.length - 1];
+}
+export function findEnding(id?: string) {
+  return ENDINGS.find((e) => e.id === id);
+}
 
 /** 기록 열람의 지역 분류. area가 없는 지역은 아직 갈 수 없다(잠김) */
 export interface Region {

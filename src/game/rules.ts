@@ -1,5 +1,5 @@
-import { canEnter, EVENTS, EXP, findActivity, findPlace, gradeFor } from './content';
-import type { Action, LogLine, Part, PlayerState, Slot, TeamState } from './types';
+import { canEnter, check, EVENTS, EXP, findActivity, findPlace, gradeFor, LAST_DAY, pickEnding } from './content';
+import type { Action, Flags, LogLine, Part, PlayerState, Slot, TeamState } from './types';
 
 export class GameError extends Error {}
 
@@ -33,6 +33,17 @@ function log(p: PlayerState, state: TeamState, kind: LogLine['kind'], text: stri
   return { ...p, log: [...p.log, line] };
 }
 
+function addFlags(flags: Flags | undefined, set?: Record<string, number>): Flags {
+  const next = { ...(flags ?? {}) };
+  for (const [k, v] of Object.entries(set ?? {})) next[k] = (next[k] ?? 0) + v;
+  return next;
+}
+
+/** 이 활동을 지금 할 수 있는지 (루트 조건) */
+export function activityOpen(state: TeamState, requires?: Parameters<typeof check>[0]) {
+  return check(requires, state.flags);
+}
+
 /** 경험치를 얻고, 등급이 오르면 기록을 남긴다 */
 function gain(p: PlayerState, state: TeamState, amount: number): PlayerState {
   const exp = (p.exp ?? 0) + amount;
@@ -47,7 +58,7 @@ function withPlayer(state: TeamState, p: PlayerState): TeamState {
 }
 
 function resetForPart(p: PlayerState): PlayerState {
-  return { ...p, place: null, activity: null, partDone: false, asleep: false };
+  return { ...p, place: null, activity: null, done: [], pending: null, partDone: false, asleep: false };
 }
 
 /**
@@ -67,6 +78,8 @@ export function apply(state: TeamState, action: Action): TeamState {
         character: action.character,
         place: null,
         activity: null,
+        done: [],
+        pending: null,
         partDone: false,
         log: [],
         records: [],
@@ -101,10 +114,12 @@ export function apply(state: TeamState, action: Action): TeamState {
     case 'doActivity': {
       if (state.phase !== 'act') throw new GameError('아직 장소에 도착하지 않았습니다.');
       const p = need(state, action.slot);
-      if (p.activity) throw new GameError('이번 파트의 활동은 이미 했습니다.');
+      if (p.pending) throw new GameError('먼저 선택지를 골라야 합니다.');
+      if (p.done?.includes(action.activity)) throw new GameError('이번 파트에 이미 한 활동입니다.');
       const act = findActivity(p.place!, action.activity);
       if (!act) throw new GameError('이 장소에서 할 수 없는 활동입니다.');
-      let me: PlayerState = gain({ ...p, activity: act.id }, state, EXP.activity);
+      if (!activityOpen(state, act.requires)) throw new GameError('아직 할 수 없는 활동입니다.');
+      let me: PlayerState = gain({ ...p, activity: act.id, done: [...(p.done ?? []), act.id] }, state, EXP.activity);
       for (const line of act.script) me = log(me, state, 'script', line, p.place!);
       let firedEvents = state.firedEvents;
       const ev = act.event ? EVENTS[act.event] : undefined;
@@ -113,7 +128,62 @@ export function apply(state: TeamState, action: Action): TeamState {
         if (ev.record) me = gain({ ...me, records: [...me.records, ev.record.id] }, state, EXP.record);
         firedEvents = [...firedEvents, ev.id];
       }
-      return { ...withPlayer(state, me), firedEvents };
+      let next: TeamState = { ...withPlayer(state, me), firedEvents };
+      if (act.choice) {
+        next = withPlayer(next, { ...me, pending: act.id });
+        // 같이 있으면 함께 고르는 선택지는 파트너에게도 뜬다
+        const partner = next.players[other(action.slot)];
+        if (act.choice.shared && samePlace(state) && partner && !partner.pending) {
+          let pt: PlayerState = { ...partner, pending: act.id, done: [...(partner.done ?? []), act.id] };
+          pt = log(pt, state, 'system', `${p.character.name}와(과) 함께 정해야 하는 일이 생겼다.`, p.place!);
+          for (const line of act.script) pt = log(pt, state, 'script', line, p.place!);
+          next = withPlayer(next, pt);
+        }
+      }
+      return next;
+    }
+
+    case 'choose': {
+      if (state.phase !== 'act') throw new GameError('지금은 고를 수 없습니다.');
+      const p = need(state, action.slot);
+      if (!p.pending) throw new GameError('고를 선택지가 없습니다.');
+      const act = findActivity(p.place!, p.pending);
+      const option = act?.choice?.options.find((o) => o.id === action.option);
+      if (!act?.choice || !option) throw new GameError('없는 선택지입니다.');
+      const partner = state.players[other(action.slot)];
+      const sharedNow = act.choice.shared && samePlace(state) && partner?.pending === act.id;
+
+      const applyTo = (pl: PlayerState, label: string, script: string[]) => {
+        let x = log({ ...pl, pending: null }, state, 'choice', label, pl.place!);
+        for (const line of script) x = log(x, state, 'script', line, pl.place!);
+        return x;
+      };
+
+      if (!sharedNow) {
+        const next = withPlayer(state, applyTo(p, option.label, option.script));
+        return { ...next, flags: addFlags(state.flags, option.set) };
+      }
+
+      // 함께 고르기: 둘 다 골라야 정해진다
+      const picks = { ...(state.shared?.[act.id] ?? {}), [action.slot]: option.id };
+      const other_ = picks[other(action.slot)];
+      if (!other_) return { ...state, shared: { ...state.shared, [act.id]: picks } };
+      const rest = { ...state.shared };
+      delete rest[act.id];
+      let next: TeamState = { ...state, shared: rest };
+      const mineOpt = option;
+      const theirOpt = act.choice.options.find((o) => o.id === other_)!;
+      if (mineOpt.id === theirOpt.id) {
+        next = withPlayer(next, applyTo(p, `${mineOpt.label} (함께)`, mineOpt.script));
+        next = withPlayer(next, applyTo(partner!, `${mineOpt.label} (함께)`, mineOpt.script));
+        next.flags = addFlags(state.flags, mineOpt.set);
+      } else {
+        const split = act.choice.split ?? { script: ['의견이 갈렸다.'] };
+        next = withPlayer(next, applyTo(p, `${mineOpt.label} (파트너는 ${theirOpt.label})`, split.script));
+        next = withPlayer(next, applyTo(partner!, `${theirOpt.label} (파트너는 ${mineOpt.label})`, split.script));
+        next.flags = addFlags(state.flags, split.set);
+      }
+      return next;
     }
 
     case 'say': {
@@ -152,6 +222,7 @@ export function apply(state: TeamState, action: Action): TeamState {
 
     case 'endPart': {
       if (state.phase !== 'act') throw new GameError('아직 장소를 고르지 않았습니다.');
+      if (need(state, action.slot).pending) throw new GameError('고르지 않은 선택지가 있습니다.');
       let next = withPlayer(state, { ...need(state, action.slot), partDone: true });
       const a = next.players.A;
       const b = next.players.B;
@@ -173,6 +244,10 @@ export function apply(state: TeamState, action: Action): TeamState {
       let next = withPlayer(state, { ...need(state, action.slot), asleep: action.asleep });
       const a = next.players.A;
       const b = next.players.B;
+      // 마지막 날 밤에 둘 다 잠들면 엔딩
+      if (a?.asleep && b?.asleep && state.day >= LAST_DAY) {
+        return { ...next, phase: 'ending', ending: pickEnding(state.flags).id };
+      }
       // 둘 다 잠들면 다음 날 오전
       if (a?.asleep && b?.asleep) {
         next = {

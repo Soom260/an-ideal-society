@@ -1734,3 +1734,168 @@ h1 {
 .archive {
   padding-bottom: 56px;
 }
+
+/* ── 대화 중: 미연시처럼 스탠딩 ── */
+.vn-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.vn-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 55%, rgba(26, 21, 23, 0.55));
+}
+.vn-stand {
+  position: absolute;
+  bottom: 0;
+  height: 96%;
+  display: flex;
+  align-items: flex-end;
+  filter: brightness(0.55) saturate(0.7);
+  transition: filter 160ms steps(2);
+}
+.vn-stand.left {
+  left: 6%;
+}
+.vn-stand.right {
+  right: 6%;
+}
+.vn-stand.speaking {
+  filter: none;
+}
+.vn-stand img {
+  height: 100%;
+  width: auto;
+  max-width: 44cqw;
+  object-fit: contain;
+  object-position: bottom;
+}
+.vn-stand.sd {
+  height: auto;
+  bottom: 4%;
+}
+.vn-stand.sd .sprite {
+  width: auto !important;
+  height: calc(100cqw * 120 / 384) !important;
+}
+.nameplate {
+  display: inline-block;
+  background: var(--n3);
+  color: var(--v0);
+  padding: 0 12px;
+  margin-bottom: 6px;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 100%, 0 100%);
+}
+.talk-line {
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--n4);
+}
+.dialogue.mode-talk .win-title {
+  background: var(--x1);
+}
+.dialogue.mode-radio .win-title {
+  background: #5a3a3a;
+}
+
+/* ── 선택지 ── */
+.choice-box {
+  margin-top: 10px;
+  border: 2px solid var(--r1);
+  background: var(--v0);
+  padding: 8px 10px;
+}
+.choice-prompt {
+  color: var(--n4);
+  margin-bottom: 6px !important;
+}
+.shared-tag {
+  font-size: 11px;
+  background: var(--r1);
+  color: var(--n4);
+  padding: 0 6px;
+}
+.choice-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.option {
+  text-align: left;
+  background: var(--v2);
+  border: 2px solid var(--u1);
+  padding: 4px 10px;
+}
+.option:hover:not(:disabled) {
+  border-color: var(--n3);
+  background: var(--v3);
+}
+.option.on {
+  border-color: var(--r1);
+  color: var(--n4);
+  opacity: 1;
+}
+.option-no {
+  display: inline-block;
+  min-width: 18px;
+  color: var(--muted);
+}
+.has-choice {
+  color: var(--r1);
+  font-size: 11px;
+}
+.log .choice {
+  color: var(--n4);
+}
+.log li.choice::before {
+  content: '';
+}
+
+/* ── 엔딩 ── */
+.ending {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px 72px;
+  background-color: var(--v0);
+  background-image: repeating-linear-gradient(0deg, transparent 0 3px, var(--v1) 3px 4px);
+}
+.ending-box {
+  width: min(640px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ending-title {
+  margin: 0;
+  font-size: 40px;
+  color: var(--n4);
+  letter-spacing: 0.04em;
+}
+.ending-text p {
+  margin: 0 0 6px;
+  color: var(--n2);
+  opacity: 0;
+  animation: tr-in 1ms steps(1) forwards;
+}
+.ending-route {
+  border: 2px solid var(--u1);
+  padding: 8px 12px;
+  background: var(--v1);
+}
+.ending-route ol {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+}
+.ending-route li span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.ending-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}

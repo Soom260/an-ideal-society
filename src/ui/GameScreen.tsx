@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AREAS, findPlace, type Area } from '../game/content';
-import { other, samePlace } from '../game/rules';
+import { AREAS, findActivity, findPlace, type Area } from '../game/content';
+import { activityOpen, other, samePlace } from '../game/rules';
 import { PART_NAMES, type Action, type Character, type Slot, type TeamState } from '../game/types';
 import { CharacterEditor } from './CharacterEditor';
 import { ChatPanel } from './ChatPanel';
@@ -10,7 +10,7 @@ import { isReceiving, radioNoise, CHANNEL, SceneStatic } from './radio';
 import { Win } from './Win';
 import { play } from './sound';
 import { ArchiveMini, ArchiveView } from './Archive';
-import { dayLabel, GrowthPanel, HomeView, NIGHT_CLOCK, PART_CLOCK, RoomView, Transition, type TransitionInfo } from './Screens';
+import { dayLabel, EndingView, GrowthPanel, HomeView, NIGHT_CLOCK, PART_CLOCK, RoomView, Transition, type TransitionInfo } from './Screens';
 
 /** 초상: 올린 스탠딩(표정)이 있으면 그것, 없으면 SD 도트 */
 function Portrait({ character, expression }: { character: Character; expression?: string }) {
@@ -22,13 +22,34 @@ function Portrait({ character, expression }: { character: Character; expression?
   );
 }
 
-/** 장소에 들어가면 보이는 장면: 장소 그림 + 거기 있는 사람의 SD */
-function Scene({ state, me, receiving }: { state: TeamState; me: Slot; receiving: boolean }) {
+/** 이번 파트에 그 사람이 마지막으로 쓴 표정 */
+function lastExpression(state: TeamState, slot: Slot) {
+  return [...state.messages]
+    .reverse()
+    .find((m) => m.from === slot && m.kind === 'talk' && m.day === state.day && m.part === state.part && !m.night)?.expression;
+}
+
+/** 대화 중 미연시처럼 크게 서는 인물 (스탠딩이 없으면 SD를 크게) */
+function Stand({ character, expression, side, speaking }: { character: Character; expression?: string; side: 'left' | 'right'; speaking: boolean }) {
+  const standing = character.expressions.find((x) => x.name === expression) ?? character.expressions[0];
+  return (
+    <div className={`vn-stand ${side} ${speaking ? 'speaking' : ''} ${standing ? 'ld' : 'sd'}`}>
+      {standing ? <img src={standing.src} alt={`${character.name} ${standing.name}`} /> : <Sprite character={character} scale={4} />}
+    </div>
+  );
+}
+
+/** 장소에 들어가면 보이는 장면: 장소 그림 + 거기 있는 사람. 대화 중이면 스탠딩이 크게 선다 */
+function Scene({ state, me, receiving, talking }: { state: TeamState; me: Slot; receiving: boolean; talking: boolean }) {
   const place = findPlace(state.players[me]?.place);
   if (!place) return null;
   const here = (['A', 'B'] as Slot[]).filter((s) => state.players[s]?.place === place.id);
+  const partnerSlot = other(me);
+  const lastTalk = [...state.messages]
+    .reverse()
+    .find((m) => m.kind === 'talk' && m.day === state.day && m.part === state.part && !m.night);
   return (
-    <div className="scene">
+    <div className={`scene ${talking ? 'vn' : ''}`}>
       {place.image ? (
         <img className="scene-image" src={place.image} alt={place.name} />
       ) : (
@@ -37,11 +58,25 @@ function Scene({ state, me, receiving }: { state: TeamState; me: Slot; receiving
         </div>
       )}
       {receiving && <SceneStatic />}
-      <div className="scene-people">
-        {here.map((s) => (
-          <Sprite key={s} character={state.players[s]!.character} />
-        ))}
-      </div>
+      {talking ? (
+        <div className="vn-stage">
+          {state.players[partnerSlot] && (
+            <Stand
+              character={state.players[partnerSlot]!.character}
+              expression={lastExpression(state, partnerSlot)}
+              side="left"
+              speaking={lastTalk?.from === partnerSlot}
+            />
+          )}
+          <Stand character={state.players[me]!.character} expression={lastExpression(state, me)} side="right" speaking={!lastTalk || lastTalk.from === me} />
+        </div>
+      ) : (
+        <div className="scene-people">
+          {here.map((s) => (
+            <Sprite key={s} character={state.players[s]!.character} />
+          ))}
+        </div>
+      )}
       <span className="scene-label">
         {place.area} · {place.name}
       </span>
@@ -135,15 +170,6 @@ export function GameScreen({
     else if (a.type === 'choosePlace' || a.type === 'endPart' || a.type === 'doActivity') play('confirm');
   };
 
-  // 받은 말·무전, 등급 상승, 정보 발견 소리
-  const msgCount = useRef(state.messages.length);
-  useEffect(() => {
-    const fresh = state.messages.slice(msgCount.current);
-    msgCount.current = state.messages.length;
-    const theirs = fresh.filter((m) => m.from !== me);
-    if (theirs.some((m) => m.kind === 'radio')) play('radioRx');
-    else if (theirs.length) play('talk');
-  }, [state.messages, me]);
   const growth = useRef({ grade: mine.grade ?? 1, records: mine.records.length });
   useEffect(() => {
     const g = growth.current;
@@ -155,6 +181,20 @@ export function GameScreen({
   // 같은 공간이면 대화만, 떨어져 있으면 무전만. 홈에서는 둘 다 닫는다
   const canTalk = together && !isHome;
   const canRadio = !together && !isHome && !!partner;
+  // 받은 말·무전, 등급 상승, 정보 발견 소리
+  const msgCount = useRef(state.messages.length);
+  useEffect(() => {
+    const fresh = state.messages.slice(msgCount.current);
+    msgCount.current = state.messages.length;
+    const theirs = fresh.filter((m) => m.from !== me);
+    if (theirs.some((m) => m.kind === 'radio')) {
+      play('radioRx');
+      // 무전이 오면 대사 창이 무전으로 바뀐다
+      if (canRadio) setComm('radio');
+    }
+    else if (theirs.length) play('talk');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.messages, me]);
   useEffect(() => {
     if ((comm === 'talk' && !canTalk) || (comm === 'radio' && !canRadio)) setComm(null);
   }, [comm, canTalk, canRadio]);
@@ -204,6 +244,9 @@ export function GameScreen({
   if (archive) {
     return <ArchiveView state={state} me={me} initial={archive.at} onClose={() => setArchive(null)} />;
   }
+  if (state.phase === 'ending') {
+    return <EndingView state={state} me={me} onArchive={() => setArchive({})} onLogout={onLogout} />;
+  }
 
   // 지도 표시: 내 선택은 늘 보이고, 상대 위치는 둘 다 고른 뒤에만 보인다
   const markers: Marker[] = (['A', 'B'] as Slot[]).flatMap((s) => {
@@ -213,10 +256,19 @@ export function GameScreen({
   });
   const night = state.phase === 'night';
   const todayLog = night ? [] : mine.log.filter((l) => l.day === state.day && l.part === state.part);
-  const lastLine = [...state.messages]
+  // 대사 창은 한 번에 한 종류만: 조사 / 대화 / 무전
+  const mode: 'investigate' | 'talk' | 'radio' = comm ?? 'investigate';
+  const lastTalk = [...state.messages]
     .reverse()
-    .find((m) => m.day === state.day && m.part === state.part && !!m.night === night);
-  const speaker = lastLine ? state.players[lastLine.from]?.character : undefined;
+    .find((m) => m.kind === 'talk' && m.day === state.day && m.part === state.part && !m.night);
+  const talkSpeaker = lastTalk ? state.players[lastTalk.from]?.character : undefined;
+  const lastRadio = [...state.messages].reverse().find((m) => m.kind === 'radio');
+  const radioSpeaker = lastRadio ? state.players[lastRadio.from]?.character : undefined;
+  const pendingAct = mine.pending ? findActivity(mine.place ?? '', mine.pending) : undefined;
+  const sharedNow = !!pendingAct?.choice?.shared && together && partner?.pending === mine.pending;
+  const picks = mine.pending ? state.shared?.[mine.pending] : undefined;
+  const myPick = sharedNow ? picks?.[me] : undefined;
+  const theirPicked = sharedNow && !!picks?.[other(me)];
 
   const hint = night
     ? mine.asleep
@@ -307,7 +359,7 @@ export function GameScreen({
           </Win>
         ) : (
           <Win title="scene.view" className="view">
-            <Scene state={state} me={me} receiving={receiving} />
+            <Scene state={state} me={me} receiving={receiving} talking={comm === 'talk'} />
           </Win>
         )}
 
@@ -316,78 +368,135 @@ export function GameScreen({
             <GrowthPanel player={mine} />
           </Win>
         ) : (
-        <Win title="대사.log" className="dialogue">
-          <div className="dialogue-row">
-            <Portrait character={speaker ?? mine.character} expression={lastLine?.expression} />
-            <div className="dialogue-text">
-              {receiving && lastLine ? (
-                <>
-                  <span className="speaker receiving">— 무전 수신 —</span>
-                  <p>{speaker?.name}의 무전이 들어왔다. 잡음이 섞여 있다.</p>
-                  <p className="radio">"{radioNoise(lastLine.text, lastLine.id)}"</p>
-                </>
-              ) : (
-                <>
-                  <span className="speaker">
-                    {speaker ? speaker.name : mine.character.name}
-                    {lastLine?.kind === 'radio' && ' (무전)'}
-                  </span>
-                  {lastLine ? (
-                    <p className={lastLine.kind}>
-                      "{lastLine.kind === 'radio' && lastLine.from !== me ? radioNoise(lastLine.text, lastLine.id) : lastLine.text}"
-                    </p>
-                  ) : (
-                    <p className="muted">{hint}</p>
-                  )}
-                </>
-              )}
-              {lastLine && <p className="muted small">{hint}</p>}
-              {todayLog.length > 0 && (
-                <ul className="log">
-                  {todayLog.map((l, i) => (
-                    <li key={i} className={l.kind}>
-                      {l.text}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {state.phase === 'act' && (
-                <div className="choices">
-                  {place?.activities.map((a) => (
-                    <button
-                      key={a.id}
-                      className={mine.activity === a.id ? 'choice done' : 'choice'}
-                      disabled={!!mine.activity || !canProgress}
-                      onClick={() => run({ type: 'doActivity', slot: me, activity: a.id })}
-                    >
-                      {a.label}
-                    </button>
-                  ))}
-                  <span className="spacer" />
-                  <button
-                    className="primary"
-                    disabled={mine.partDone || !canProgress}
-                    onClick={() => run({ type: 'endPart', slot: me })}
-                  >
-                    {mine.partDone ? '파트너 기다리는 중' : state.part === 2 ? '하루 마치기' : '이번 파트 마치기'}
-                  </button>
-                </div>
-              )}
-              {night && (
-                <div className="choices">
-                  <span className="spacer" />
-                  {mine.asleep ? (
-                    <button onClick={() => run({ type: 'sleep', slot: me, asleep: false })}>일어나기</button>
-                  ) : (
-                    <button className="primary" onClick={() => run({ type: 'sleep', slot: me, asleep: true })}>
-                      침대에 눕기
-                    </button>
-                  )}
-                </div>
-              )}
-              {error && <p className="error">{error}</p>}
+        <Win
+          title={mode === 'talk' ? '대화.log' : mode === 'radio' ? '무전.log' : '조사.log'}
+          className={`dialogue mode-${mode}`}
+          extra={
+            mode !== 'investigate' ? (
+              <button className="tab" onClick={() => setComm(null)}>
+                ◂ 조사로
+              </button>
+            ) : undefined
+          }
+        >
+          {mode === 'talk' ? (
+            <div className="dialogue-row">
+              {!(talkSpeaker ?? mine.character).expressions.length && <Portrait character={talkSpeaker ?? mine.character} />}
+              <div className="dialogue-text">
+                {lastTalk ? (
+                  <>
+                    <span className="speaker nameplate">{talkSpeaker?.name}</span>
+                    <p className="talk-line">{lastTalk.text}</p>
+                  </>
+                ) : (
+                  <p className="muted">{partner?.character.name}와(과) 마주 섰다. 오른쪽 대화 창에서 말을 건다.</p>
+                )}
+              </div>
             </div>
-          </div>
+          ) : mode === 'radio' ? (
+            <div className="dialogue-row">
+              <Portrait character={radioSpeaker ?? mine.character} />
+              <div className="dialogue-text">
+                {lastRadio ? (
+                  <>
+                    <span className={`speaker ${receiving ? 'receiving' : ''}`}>
+                      {receiving ? '— 무전 수신 —' : `${radioSpeaker?.name} (무전)`}
+                    </span>
+                    <p className="radio">
+                      "{lastRadio.from !== me ? radioNoise(lastRadio.text, lastRadio.id) : lastRadio.text}"
+                    </p>
+                    <p className="muted small">
+                      {dayLabel(lastRadio.day)} {lastRadio.night ? '밤' : PART_NAMES[lastRadio.part]} · 지난 무전은 오른쪽 무전 창을 위로 올려 본다.
+                    </p>
+                  </>
+                ) : (
+                  <p className="muted">채널을 열었다. 아직 들어온 무전이 없다.</p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="dialogue-row">
+              <Portrait character={mine.character} />
+              <div className="dialogue-text">
+                <p className="muted">{hint}</p>
+                {todayLog.length > 0 && (
+                  <ul className="log">
+                    {todayLog.map((l, i) => (
+                      <li key={i} className={l.kind}>
+                        {l.kind === 'choice' ? `▸ ${l.text}` : l.text}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {pendingAct?.choice && (
+                  <div className="choice-box">
+                    <p className="choice-prompt">
+                      {sharedNow && <span className="shared-tag">함께 고르기</span>} {pendingAct.choice.prompt}
+                    </p>
+                    <div className="choice-options">
+                      {pendingAct.choice.options.map((o, i) => (
+                        <button
+                          key={o.id}
+                          className={myPick === o.id ? 'option on' : 'option'}
+                          disabled={!!myPick || !canProgress}
+                          onClick={() => run({ type: 'choose', slot: me, option: o.id })}
+                        >
+                          <span className="option-no">{i + 1}</span> {o.label}
+                        </button>
+                      ))}
+                    </div>
+                    {sharedNow && (
+                      <p className="muted small">
+                        {myPick ? '골랐다. ' : ''}
+                        {partner?.character.name}: {theirPicked ? '골랐다' : '고르는 중'}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {state.phase === 'act' && (
+                  <div className="choices">
+                    {place?.activities
+                      .filter((a) => activityOpen(state, a.requires))
+                      .map((a) => {
+                        const done = !!mine.done?.includes(a.id);
+                        return (
+                          <button
+                            key={a.id}
+                            className={done ? 'choice done' : 'choice'}
+                            disabled={done || !!mine.pending || mine.partDone || !canProgress}
+                            onClick={() => run({ type: 'doActivity', slot: me, activity: a.id })}
+                          >
+                            {a.label}
+                            {a.choice && !done && <span className="has-choice"> ◆</span>}
+                          </button>
+                        );
+                      })}
+                    <span className="spacer" />
+                    <button
+                      className="primary"
+                      disabled={mine.partDone || !!mine.pending || !canProgress}
+                      onClick={() => run({ type: 'endPart', slot: me })}
+                    >
+                      {mine.partDone ? '파트너 기다리는 중' : state.part === 2 ? '하루 마치기' : '이번 파트 마치기'}
+                    </button>
+                  </div>
+                )}
+                {night && (
+                  <div className="choices">
+                    <span className="spacer" />
+                    {mine.asleep ? (
+                      <button onClick={() => run({ type: 'sleep', slot: me, asleep: false })}>일어나기</button>
+                    ) : (
+                      <button className="primary" onClick={() => run({ type: 'sleep', slot: me, asleep: true })}>
+                        침대에 눕기
+                      </button>
+                    )}
+                  </div>
+                )}
+                {error && <p className="error">{error}</p>}
+              </div>
+            </div>
+          )}
         </Win>
         )}
       </div>

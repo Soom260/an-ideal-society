@@ -8,7 +8,10 @@ export const PART_NAMES = ['오전', '점심', '저녁'] as const;
  * 파트 안의 단계. choose: 장소 고르는 중, act: 장소에서 활동·대화,
  * night: 저녁 일정이 끝나고 각자 개인실 (무전만, 둘 다 잠들면 다음 날)
  */
-export type Phase = 'choose' | 'act' | 'night';
+export type Phase = 'choose' | 'act' | 'night' | 'ending';
+
+/** 루트 값: 선택지가 더해 가는 숫자들. 엔딩 판정에 쓴다 */
+export type Flags = Record<string, number>;
 
 /** 기본 SD 도트 커스텀 파츠 (각 파츠 번호) */
 export interface SdLook {
@@ -38,7 +41,7 @@ export interface LogLine {
   day: number;
   part: Part;
   text: string;
-  kind: 'script' | 'event' | 'system';
+  kind: 'script' | 'event' | 'system' | 'choice';
   /** 어느 장소에서 생긴 기록인지 (기록 열람의 지역별 정리용) */
   place?: string;
 }
@@ -49,8 +52,12 @@ export interface PlayerState {
   character: Character;
   /** 이번 파트에 고른 장소 */
   place: string | null;
-  /** 이번 파트에 한 활동 */
+  /** 이번 파트에 마지막으로 한 활동 */
   activity: string | null;
+  /** 이번 파트에 한 활동들 (한 장소에서 여러 개 할 수 있다) */
+  done?: string[];
+  /** 고르기를 기다리는 선택지가 달린 활동 */
+  pending?: string | null;
   /** 이번 파트를 마쳤는지 */
   partDone: boolean;
   log: LogLine[];
@@ -89,6 +96,12 @@ export interface TeamState {
   messages: Message[];
   /** 팀 전체에서 이미 일어난 일회성 이벤트 id */
   firedEvents: string[];
+  /** 루트 값 (팀 공용) */
+  flags?: Flags;
+  /** 둘이 함께 고르는 선택지에서 각자 고른 것. 활동 id → 슬롯 → 선택지 id */
+  shared?: Record<string, Partial<Record<Slot, string>>>;
+  /** 정해진 엔딩 id */
+  ending?: string;
   version: number;
 }
 
@@ -99,4 +112,5 @@ export type Action =
   | { type: 'doActivity'; slot: Slot; activity: string }
   | { type: 'say'; slot: Slot; kind: 'talk' | 'radio'; text: string; expression?: string; id: string; at: number }
   | { type: 'endPart'; slot: Slot }
-  | { type: 'sleep'; slot: Slot; asleep: boolean };
+  | { type: 'sleep'; slot: Slot; asleep: boolean }
+  | { type: 'choose'; slot: Slot; option: string };
